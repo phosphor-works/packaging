@@ -12,12 +12,25 @@ License: GPL-3.0-or-later
 # the packaging metadata would assert sole authorship of someone else's work.
 #
 # mesh_sim is a port of KWin's wobblywindows spring model, so the upstream
-# author is credited alongside. The two are the only files in the tree
-# carrying a second holder that no other stanza already covers.
+# author is credited alongside.
 Files: plasmazones/kwin-effect/plasmazoneseffect/mesh_sim.h
        plasmazones/kwin-effect/plasmazoneseffect/mesh_sim.cpp
 Copyright: 2008 Cédric Borgese <cedric.borgese@gmail.com>
            2026 Phosphor Works Team
+License: GPL-3.0-or-later
+
+# Contributed by MaslovKK: the restore-setting rows and search entries, the
+# adaptor test and the probe of the reopen size-restore gate (PlasmaZones#1241).
+Files: plasmazones/src/settings/qml/pages/scrolling/ScrollingWindowHandlingCard.qml
+       plasmazones/src/settings/qml/pages/snapping/SnappingWindowHandlingCard.qml
+       plasmazones/src/settings/qml/pages/tiling/TilingWindowHandlingCard.qml
+       plasmazones/src/settings/search/searchcatalog.cpp
+       plasmazones/src/settings/search/searchcatalog_simple.cpp
+       plasmazones/tests/unit/dbus/test_wta_routing.cpp
+       scripts/nested-kwin/regression/run.sh
+       scripts/nested-kwin/regression/probes/frestore-floated-size-gate.sh
+Copyright: 2026 Phosphor Works Team
+           2026 MaslovKK <45038542+MaslovKK@users.noreply.github.com>
 License: GPL-3.0-or-later
 
 # The LGPL build scaffolding. These carry LGPL-2.1-or-later in their own SPDX
