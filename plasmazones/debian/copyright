@@ -48,6 +48,19 @@ Files: .editorconfig
 Copyright: 2026 Phosphor Works Team
 License: CC0-1.0
 
+# The configuration of the tools and of the repository, and REUSE.toml,
+# which licenses the files that cannot hold a header. All CC0-1.0, the
+# header-less ones through REUSE.toml.
+Files: .clangd
+       .claude/settings.json
+       .github/FUNDING.yml
+       CMakePresets.json
+       flake.lock
+       .worktreeinclude
+       REUSE.toml
+Copyright: 2026 Phosphor Works Team
+License: CC0-1.0
+
 # Third-party sources built into the package: the Luau and jsoncons release
 # archives pinned (version, URL, SHA-256) by the pinned phosphor-libs commit,
 # unpacked and compiled at build time. Not ours, and not GPL. The repository
@@ -132,13 +145,19 @@ License: GPL-3.0-or-later
 # The two FSF licence texts we SHIP (the RPM spec lists both under %license).
 # They are Free Software Foundation documents, not ours, and their own terms are
 # verbatim-copying-only rather than the licence they happen to contain — so
-# declaring COPYING.LESSER as GPL-3.0-or-later was wrong twice over. Like the
+# declaring the LGPL text as GPL-3.0-or-later was wrong twice over. Like the
 # file above they carry no SPDX tag, so the dep5 rule is blind to them and the
 # catch-all had been asserting our copyright over someone else's document.
-Files: COPYING.LESSER
-       LICENSE
+Files: LICENSES/GPL-3.0-or-later.txt
+       LICENSES/LGPL-2.1-or-later.txt
 Copyright: 1991-2007 Free Software Foundation, Inc. <https://fsf.org/>
 License: FSF-verbatim
+
+# The CC0 text in LICENSES/ is the legal code of Creative Commons, which
+# the configuration files and the AppStream metadata use. It is not ours.
+Files: LICENSES/CC0-1.0.txt
+Copyright: Creative Commons Corporation
+License: CC0-1.0
 
 License: LGPL-2.1-or-later
  This library is free software; you can redistribute it and/or modify
