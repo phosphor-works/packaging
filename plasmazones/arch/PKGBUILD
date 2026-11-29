@@ -73,11 +73,11 @@ source=(
     "phosphor-branding-0.3.1.tar.gz::https://github.com/phosphor-works/branding/releases/download/v0.3.1/phosphor-branding-0.3.1.tar.gz"
     "phosphor-surface-packs-4bfafba9a71c93d938fe081c9054b8c072245c3b.tar.gz::https://github.com/phosphor-works/phosphor-surface-packs/archive/4bfafba9a71c93d938fe081c9054b8c072245c3b.tar.gz"
     "phosphor-components-a77056b0eeb6ea042850bbcd6a0f58afe82d5b60.tar.gz::https://github.com/phosphor-works/phosphor-components/archive/a77056b0eeb6ea042850bbcd6a0f58afe82d5b60.tar.gz"
-    "phosphor-engine-libs-8a02d438e8ebe519d45926ac6c682bdd795097f7.tar.gz::https://github.com/phosphor-works/phosphor-engine-libs/archive/8a02d438e8ebe519d45926ac6c682bdd795097f7.tar.gz"
+    "phosphor-engine-libs-9ce4e7d8331ef08c0f61bd83935ee7ee81a6ec3e.tar.gz::https://github.com/phosphor-works/phosphor-engine-libs/archive/9ce4e7d8331ef08c0f61bd83935ee7ee81a6ec3e.tar.gz"
     "kbuildsycoca.hook"
     "plasmazones-refresh-sycoca"
 )
-noextract=('phosphor-libs-6d99ac0393ceb544ffc574bc7c5e7e86b848b336.tar.gz' 'luau-0.745.tar.gz' 'jsoncons-1.10.0.tar.gz' 'phosphor-branding-0.3.1.tar.gz' 'phosphor-surface-packs-4bfafba9a71c93d938fe081c9054b8c072245c3b.tar.gz' 'phosphor-components-a77056b0eeb6ea042850bbcd6a0f58afe82d5b60.tar.gz' 'phosphor-engine-libs-8a02d438e8ebe519d45926ac6c682bdd795097f7.tar.gz')
+noextract=('phosphor-libs-6d99ac0393ceb544ffc574bc7c5e7e86b848b336.tar.gz' 'luau-0.745.tar.gz' 'jsoncons-1.10.0.tar.gz' 'phosphor-branding-0.3.1.tar.gz' 'phosphor-surface-packs-4bfafba9a71c93d938fe081c9054b8c072245c3b.tar.gz' 'phosphor-components-a77056b0eeb6ea042850bbcd6a0f58afe82d5b60.tar.gz' 'phosphor-engine-libs-9ce4e7d8331ef08c0f61bd83935ee7ee81a6ec3e.tar.gz')
 # The first entry is 'SKIP' so local `makepkg -p PKGBUILD` doesn't fail its
 # integrity check on the placeholder pkgver. plasmazones-release.yml templates the
 # real sha256 into that entry, and only that one, when publishing to AUR (see the
@@ -91,7 +91,7 @@ sha256sums=(
     'd6ec9261d4391148f5c21dfb02be410214d42ea675f1558a826042d63f495094' # phosphor-branding-0.3.1.tar.gz
     '1dd144a23c6828a67fb42d61b51eacb78be9c84eab4aa328b8a9589b0db4c9f3' # phosphor-surface-packs-4bfafba9a71c93d938fe081c9054b8c072245c3b.tar.gz
     '89c19294e2479d9544ea8e17b9866b23444a47bf760858953533b004d3055f29' # phosphor-components-a77056b0eeb6ea042850bbcd6a0f58afe82d5b60.tar.gz
-    'e83791294dabe6b777d31ac2a292c74752808adcc64ad2987cbc3868c6547189' # phosphor-engine-libs-8a02d438e8ebe519d45926ac6c682bdd795097f7.tar.gz
+    'dc6c07b07834d07815297a2314791088a0510f50781b378993213f934f4be365' # phosphor-engine-libs-9ce4e7d8331ef08c0f61bd83935ee7ee81a6ec3e.tar.gz
     'df64d66dffb8a711e4207cf0e297da3b6b586ddde10ab4f33dca00ede13fca0e' # kbuildsycoca.hook
     'd8066b6186c622bfc2e3f0ea59cc01a6c58869eab96219106a1b546b0664530e' # plasmazones-refresh-sycoca
 )
