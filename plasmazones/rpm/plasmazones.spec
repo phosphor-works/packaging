@@ -342,7 +342,7 @@ echo ""
 # Executables — globbed by the plasmazones prefix (plasmazonesd plus
 # plasmazones-editor / -report / -settings).
 # plasmazones-shader-render shares the prefix but never reaches the
-# buildroot: it needs BUILD_TOOLS=ON plus INSTALL_SHADER_RENDER_TOOL=ON
+# buildroot: it needs PLASMAZONES_BUILD_TOOLS=ON plus PLASMAZONES_INSTALL_SHADER_RENDER_TOOL=ON
 # and both default to OFF.
 %{_bindir}/plasmazones*
 # The shader pack checker, from the pinned phosphor-engine-libs tree.
