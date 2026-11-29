@@ -325,8 +325,8 @@ echo ""
 %systemd_user_postun_with_restart plasmazones.service
 
 %files
-%license LICENSE
-%license COPYING.LESSER
+%license LICENSES/GPL-3.0-or-later.txt
+%license LICENSES/LGPL-2.1-or-later.txt
 # The notices of the code the Phosphor libraries compile in, which their
 # CMake installs into PlasmaZones' licence directory (PHOSPHOR_EMBED_APP): the
 # MIT licences of the bundled Luau runtime (Source1) and of Lua, from which it

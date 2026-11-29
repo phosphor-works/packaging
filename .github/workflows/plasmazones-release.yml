@@ -1207,7 +1207,9 @@ jobs:
           # License files at the tarball root. A binary distribution must
           # carry its own licenses, and the AUR plasmazones-bin package —
           # which only ever has this tarball — installs them from here.
-          cp LICENSE COPYING.LESSER "$DIRNAME/"
+          # They keep the names LICENSE and COPYING.LESSER there.
+          cp LICENSES/GPL-3.0-or-later.txt "$DIRNAME/LICENSE"
+          cp LICENSES/LGPL-2.1-or-later.txt "$DIRNAME/COPYING.LESSER"
 
           # Copy installer and uninstaller scripts to root of tarball
           cp packaging/local-install/install.sh "$DIRNAME/"

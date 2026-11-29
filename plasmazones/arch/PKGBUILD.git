@@ -139,9 +139,9 @@ package() {
 
     # License files — GPL-3.0-or-later (main) + LGPL-2.1-or-later
     # (the bundled Phosphor component libraries).
-    install -Dm644 "$pkgname/LICENSE" \
+    install -Dm644 "$pkgname/LICENSES/GPL-3.0-or-later.txt" \
         "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-    install -Dm644 "$pkgname/COPYING.LESSER" \
+    install -Dm644 "$pkgname/LICENSES/LGPL-2.1-or-later.txt" \
         "$pkgdir/usr/share/licenses/$pkgname/COPYING.LESSER"
 
     # `cmake --install` above also installs PlasmaZones' private copy of
