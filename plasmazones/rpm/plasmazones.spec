@@ -75,8 +75,8 @@ Source3:        https://github.com/phosphor-works/branding/releases/download/v0.
 Source4:        https://github.com/phosphor-works/phosphor-libs/archive/6d99ac0393ceb544ffc574bc7c5e7e86b848b336.tar.gz#/phosphor-libs-6d99ac0393ceb544ffc574bc7c5e7e86b848b336.tar.gz
 # The surface decoration packs commit, pinned in the same file. Shader source
 # and metadata the build installs as data, so no bundled() provide.
-# phosphor-surface-packs-4bfafba9a71c93d938fe081c9054b8c072245c3b.tar.gz sha256 1dd144a23c6828a67fb42d61b51eacb78be9c84eab4aa328b8a9589b0db4c9f3
-Source5:        https://github.com/phosphor-works/phosphor-surface-packs/archive/4bfafba9a71c93d938fe081c9054b8c072245c3b.tar.gz#/phosphor-surface-packs-4bfafba9a71c93d938fe081c9054b8c072245c3b.tar.gz
+# phosphor-shader-packs-45011e148981bfdb9ba6990786bbad9009c4bcc1.tar.gz sha256 2f26ca8acb25fb64600909f95edccbbcf3c149c172a1ce35d37a850bf8c528a2
+Source5:        https://github.com/phosphor-works/phosphor-shader-packs/archive/45011e148981bfdb9ba6990786bbad9009c4bcc1.tar.gz#/phosphor-shader-packs-45011e148981bfdb9ba6990786bbad9009c4bcc1.tar.gz
 # The phosphor-components commit, pinned in the same file: the QML components
 # the overlays, settings app and editor draw with, built from it into the
 # executables, and its catalogs.
@@ -280,7 +280,7 @@ Features:
 
 %build
 # There is no %%check section, deliberately. Building the tests needs glslang on
-# PATH, because the shader-validate gates hard-fail when it is missing rather
+# PATH, because the shader_validate gates hard-fail when it is missing rather
 # than skipping, and the suite also needs a session D-Bus. Neither is a
 # reasonable BuildRequires for a distro package. Test evidence for this tree
 # comes from CI, which builds and runs the full suite on every push and pull
@@ -340,11 +340,13 @@ echo ""
 %doc README.md
 
 # Executables — globbed by the plasmazones prefix (plasmazonesd plus
-# plasmazones-editor / -report / -settings / -shader-validate).
+# plasmazones-editor / -report / -settings).
 # plasmazones-shader-render shares the prefix but never reaches the
 # buildroot: it needs BUILD_TOOLS=ON plus INSTALL_SHADER_RENDER_TOOL=ON
 # and both default to OFF.
 %{_bindir}/plasmazones*
+# The shader pack checker, from the pinned phosphor-engine-libs tree.
+%{_bindir}/phosphor-pack-validate
 
 # PlasmaZones' private libraries: its own, its copy of the Phosphor libraries
 # at the commits it pins and their layer-shell QPA plugin, in its own
