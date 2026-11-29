@@ -71,8 +71,8 @@ Source3:        https://github.com/phosphor-works/branding/releases/download/v0.
 # cmake/PlasmaZonesDependencies.cmake. Its libraries are built from it and
 # installed with the package. Luau and jsoncons above are the archives that
 # commit pins in its own cmake/PhosphorDependencies.cmake.
-# phosphor-libs-6d99ac0393ceb544ffc574bc7c5e7e86b848b336.tar.gz sha256 99241b92e3b1945f9da2c5f4ffc1fe728d757c82166e3a7c2d66aa17cc40e251
-Source4:        https://github.com/phosphor-works/phosphor-libs/archive/6d99ac0393ceb544ffc574bc7c5e7e86b848b336.tar.gz#/phosphor-libs-6d99ac0393ceb544ffc574bc7c5e7e86b848b336.tar.gz
+# phosphor-libs-a1f2acbbcf692b5acd57a553fe5725ad007406db.tar.gz sha256 18b940b2bbf923c4bee4aead69795478cd06a09b4821102375a0f0ad677b7327
+Source4:        https://github.com/phosphor-works/phosphor-libs/archive/a1f2acbbcf692b5acd57a553fe5725ad007406db.tar.gz#/phosphor-libs-a1f2acbbcf692b5acd57a553fe5725ad007406db.tar.gz
 # The surface decoration packs commit, pinned in the same file. Shader source
 # and metadata the build installs as data, so no bundled() provide.
 # phosphor-shader-packs-45011e148981bfdb9ba6990786bbad9009c4bcc1.tar.gz sha256 2f26ca8acb25fb64600909f95edccbbcf3c149c172a1ce35d37a850bf8c528a2
