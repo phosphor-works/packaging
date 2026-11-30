@@ -103,7 +103,7 @@ The checks of the recipes are PlasmaZones' `dep5`, `dep-pins` and `recipe-prose`
 through `PLASMAZONES_PACKAGING_DIR`, or as `../packaging` beside a PlasmaZones checkout:
 
 ```bash
-PLASMAZONES_PACKAGING_DIR=$PWD python3 ../PlasmaZones/scripts/check-conventions.py --rules dep5,dep-pins,recipe-prose
+PLASMAZONES_PACKAGING_DIR=$PWD python3 ../PlasmaZones/tools/check-conventions.py --rules dep5,dep-pins,recipe-prose
 ```
 
 `plasmazones-recipes.yml` runs them on every pull request and push, against the PlasmaZones branch of the same name

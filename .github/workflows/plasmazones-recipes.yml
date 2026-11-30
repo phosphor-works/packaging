@@ -5,7 +5,7 @@
 # The recipes in plasmazones/ repeat facts of the PlasmaZones tree: each
 # archive pin of cmake/PlasmaZonesDependencies.cmake (and of the phosphor-libs
 # tree it pins), and the license and holders of each file (debian/copyright).
-# PlasmaZones' scripts/check-conventions.py holds them to it with its dep5,
+# PlasmaZones' tools/check-conventions.py holds them to it with its dep5,
 # dep-pins and recipe-prose rules, and PlasmaZones' CI runs them against this
 # repository. This workflow runs the same rules on a change here, so a recipe
 # that disagrees with PlasmaZones fails on either side.
@@ -68,4 +68,4 @@ jobs:
       - name: Check the recipes
         env:
           PLASMAZONES_PACKAGING_DIR: ${{ github.workspace }}/packaging
-        run: python3 PlasmaZones/scripts/check-conventions.py --rules dep5,dep-pins,recipe-prose
+        run: python3 PlasmaZones/tools/check-conventions.py --rules dep5,dep-pins,recipe-prose
