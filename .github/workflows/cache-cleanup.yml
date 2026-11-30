@@ -6,7 +6,7 @@
 # run, and the repository's caches share 10 GB, past which GitHub evicts the
 # least recently used: possibly the very entry the next release restores. The
 # script that PlasmaZones uses for its own caches
-# (scripts/trim-actions-caches.py) deletes the replaced entries, so the room
+# (tools/trim-actions-caches.py) deletes the replaced entries, so the room
 # stays with the caches the builds read.
 
 name: Cache cleanup
@@ -43,7 +43,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: phosphor-works/PlasmaZones
-          sparse-checkout: scripts/trim-actions-caches.py
+          sparse-checkout: tools/trim-actions-caches.py
           sparse-checkout-cone-mode: false
 
       - name: Delete them
@@ -54,7 +54,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry-run }}
         run: |
           if [ "$DRY_RUN" = true ]; then
-            python3 scripts/trim-actions-caches.py --dry-run
+            python3 tools/trim-actions-caches.py --dry-run
           else
-            python3 scripts/trim-actions-caches.py
+            python3 tools/trim-actions-caches.py
           fi
