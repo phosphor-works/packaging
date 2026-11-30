@@ -159,7 +159,7 @@ BuildRequires:  kf6-kconfig-devel >= 6.26.0
 %endif
 
 # Plasma 6.7 / KWin 6.7 (effect API). 6.8 (KWin 6.7.90) builds too: the effect
-# adapts to either paint-hook signature at compile time, see plasmazones/kwin-effect/kwincompat.h.
+# adapts to either paint-hook signature at compile time, see PlasmaZones' kwin-effect/kwincompat.h.
 # The KWin effect plugin's IID embeds KWin's exact upstream version
 # (KWIN_PLUGIN_VERSION_STRING in /usr/include/kwin/config-kwin.h). KWin refuses
 # to load any effect whose IID doesn't match its own version string — even
@@ -168,7 +168,7 @@ BuildRequires:  kf6-kconfig-devel >= 6.26.0
 # block for why an exact pin breaks whole-desktop upgrades.
 %if 0%{?suse_version}
 BuildRequires:  kwin6-devel
-# find_package(KWin) in plasmazones/kwin-effect/CMakeLists.txt pulls in KWinConfig.cmake,
+# find_package(KWin) in PlasmaZones' kwin-effect/CMakeLists.txt pulls in KWinConfig.cmake,
 # which find_dependency()s the targets below (see KWinConfig.cmake.in, Plasma
 # 6.7). openSUSE's kwin6-devel does not drag these into the build root itself,
 # so the KWin effect's CMake configure step fails without them. KF6Config is
