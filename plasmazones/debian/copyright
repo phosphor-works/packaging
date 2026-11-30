@@ -14,8 +14,8 @@ License: GPL-3.0-or-later
 # mesh_sim is a port of KWin's wobblywindows spring model, so the upstream
 # author is credited alongside. The two are the only files in the tree
 # carrying a second holder that no other stanza already covers.
-Files: plasmazones/kwin-effect/plasmazoneseffect/mesh_sim.h
-       plasmazones/kwin-effect/plasmazoneseffect/mesh_sim.cpp
+Files: libs/plasmazones-mesh-sim/src/mesh_sim.h
+       libs/plasmazones-mesh-sim/src/mesh_sim.cpp
 Copyright: 2008 Cédric Borgese <cedric.borgese@gmail.com>
            2026 Phosphor Works Team
 License: GPL-3.0-or-later
@@ -37,8 +37,8 @@ License: LGPL-2.1-or-later
 # AppStream metadata. Both files declare CC0-1.0 in their own headers, which is
 # the usual licence for distro metadata so downstreams can redistribute and
 # translate it freely.
-Files: plasmazones/data/org.phosphor_works.PlasmaZones.Editor.metainfo.xml
-       plasmazones/data/org.phosphor_works.Facet.metainfo.xml
+Files: editor/data/org.phosphor_works.PlasmaZones.Editor.metainfo.xml
+       settings/data/org.phosphor_works.Facet.metainfo.xml
 Copyright: 2026 Phosphor Works Team
 License: CC0-1.0
 
