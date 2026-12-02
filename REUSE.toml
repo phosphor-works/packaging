@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: CC0-1.0
+#
+# Licenses for files that cannot carry an SPDX header.
+
+version = 1
+
+[[annotations]]
+path = [".claude/settings.json"]
+SPDX-FileCopyrightText = "2026 Phosphor Works Team"
+SPDX-License-Identifier = "CC0-1.0"
+
+# Debian source package files. Their formats have no place for a header:
+# check-conventions.py of PlasmaZones parses debian/copyright as DEP-5, and
+# the release workflow writes debian/changelog.
+[[annotations]]
+path = ["plasmazones/debian/changelog", "plasmazones/debian/copyright", "plasmazones/debian/source/format"]
+SPDX-FileCopyrightText = "2026 Phosphor Works Team"
+SPDX-License-Identifier = "GPL-3.0-or-later"
