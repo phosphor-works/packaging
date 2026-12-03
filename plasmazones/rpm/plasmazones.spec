@@ -85,8 +85,8 @@ Source6:        https://github.com/phosphor-works/phosphor-components/archive/8b
 # The phosphor-engine-libs commit, pinned in the same file: the placement
 # engines, their models and the engine runtime, built from it on the
 # phosphor-libs tree above and installed with the package.
-# phosphor-engine-libs-c18d54b40fdd4f6d10c6ef5c48c7e9bb924baa15.tar.gz sha256 e5e18808e958281e1ee7865ce32b11b0fe890513ca2c6acc24b3940e6f75a179
-Source7:        https://github.com/phosphor-works/phosphor-engine-libs/archive/c18d54b40fdd4f6d10c6ef5c48c7e9bb924baa15.tar.gz#/phosphor-engine-libs-c18d54b40fdd4f6d10c6ef5c48c7e9bb924baa15.tar.gz
+# phosphor-engine-libs-534bf5698c30fb4e7e1bf43c9a65d70e7d2de9f8.tar.gz sha256 cfcf24753b0f9a26d3645a4e383c201a7feb77ae9438541efc0d140e9938dceb
+Source7:        https://github.com/phosphor-works/phosphor-engine-libs/archive/534bf5698c30fb4e7e1bf43c9a65d70e7d2de9f8.tar.gz#/phosphor-engine-libs-534bf5698c30fb4e7e1bf43c9a65d70e7d2de9f8.tar.gz
 Provides:       bundled(luau) = 0.745
 Provides:       bundled(jsoncons) = 1.10.0
 
