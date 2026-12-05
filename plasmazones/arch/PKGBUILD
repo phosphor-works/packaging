@@ -67,17 +67,17 @@ conflicts=('plasmazones-bin' 'plasmazones-git')
 # them.
 source=(
     "$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
-    "phosphor-libs-0bd8459601bf5efeda4bf0f4286d490221da352d.tar.gz::https://github.com/phosphor-works/phosphor-libs/archive/0bd8459601bf5efeda4bf0f4286d490221da352d.tar.gz"
+    "phosphor-libs-befcfb5203018250189f02574beeeb2031f58086.tar.gz::https://github.com/phosphor-works/phosphor-libs/archive/befcfb5203018250189f02574beeeb2031f58086.tar.gz"
     "luau-0.745.tar.gz::https://github.com/luau-lang/luau/archive/refs/tags/0.745.tar.gz"
     "jsoncons-1.10.0.tar.gz::https://github.com/danielaparker/jsoncons/archive/refs/tags/v1.10.0.tar.gz"
     "phosphor-branding-0.3.1.tar.gz::https://github.com/phosphor-works/branding/releases/download/v0.3.1/phosphor-branding-0.3.1.tar.gz"
-    "phosphor-shader-packs-45011e148981bfdb9ba6990786bbad9009c4bcc1.tar.gz::https://github.com/phosphor-works/phosphor-shader-packs/archive/45011e148981bfdb9ba6990786bbad9009c4bcc1.tar.gz"
-    "phosphor-components-48e05478efca4121158955375e853b2176bfa0c3.tar.gz::https://github.com/phosphor-works/phosphor-components/archive/48e05478efca4121158955375e853b2176bfa0c3.tar.gz"
-    "phosphor-engine-libs-0e6f1000529a0ffbda63a1ac2f24caa96dd555b5.tar.gz::https://github.com/phosphor-works/phosphor-engine-libs/archive/0e6f1000529a0ffbda63a1ac2f24caa96dd555b5.tar.gz"
+    "phosphor-shader-packs-83f60ea1963569eb975cebfe5b9e43f4da24ae53.tar.gz::https://github.com/phosphor-works/phosphor-shader-packs/archive/83f60ea1963569eb975cebfe5b9e43f4da24ae53.tar.gz"
+    "phosphor-components-c3b3412d6f4b1250f3bbcb23d3e994c4c8312d89.tar.gz::https://github.com/phosphor-works/phosphor-components/archive/c3b3412d6f4b1250f3bbcb23d3e994c4c8312d89.tar.gz"
+    "phosphor-engine-libs-acff51a1290fa4cc41e95885669ec7d0723e7a27.tar.gz::https://github.com/phosphor-works/phosphor-engine-libs/archive/acff51a1290fa4cc41e95885669ec7d0723e7a27.tar.gz"
     "kbuildsycoca.hook"
     "plasmazones-refresh-sycoca"
 )
-noextract=('phosphor-libs-0bd8459601bf5efeda4bf0f4286d490221da352d.tar.gz' 'luau-0.745.tar.gz' 'jsoncons-1.10.0.tar.gz' 'phosphor-branding-0.3.1.tar.gz' 'phosphor-shader-packs-45011e148981bfdb9ba6990786bbad9009c4bcc1.tar.gz' 'phosphor-components-48e05478efca4121158955375e853b2176bfa0c3.tar.gz' 'phosphor-engine-libs-0e6f1000529a0ffbda63a1ac2f24caa96dd555b5.tar.gz')
+noextract=('phosphor-libs-befcfb5203018250189f02574beeeb2031f58086.tar.gz' 'luau-0.745.tar.gz' 'jsoncons-1.10.0.tar.gz' 'phosphor-branding-0.3.1.tar.gz' 'phosphor-shader-packs-83f60ea1963569eb975cebfe5b9e43f4da24ae53.tar.gz' 'phosphor-components-c3b3412d6f4b1250f3bbcb23d3e994c4c8312d89.tar.gz' 'phosphor-engine-libs-acff51a1290fa4cc41e95885669ec7d0723e7a27.tar.gz')
 # The first entry is 'SKIP' so local `makepkg -p PKGBUILD` doesn't fail its
 # integrity check on the placeholder pkgver. plasmazones-release.yml templates the
 # real sha256 into that entry, and only that one, when publishing to AUR (see the
@@ -85,13 +85,13 @@ noextract=('phosphor-libs-0bd8459601bf5efeda4bf0f4286d490221da352d.tar.gz' 'luau
 # line with the release tarball's first: that rewrite relies on both.
 sha256sums=(
     'SKIP'
-    'e27e0be7558d6dd199dc504756e7bddb0b5f08d7e520b904beb80ac89ae78cde' # phosphor-libs-0bd8459601bf5efeda4bf0f4286d490221da352d.tar.gz
+    '16a17efd29f98914d00dbbb79deaca001e60d75bfb08d9d528039dffb29ead85' # phosphor-libs-befcfb5203018250189f02574beeeb2031f58086.tar.gz
     '53c22773bace6cabbabaead576fbc08d11a0317fce11a3dbf9d027dda6849248' # luau-0.745.tar.gz
     'c829350a2eece662beb378143e2ab1c1cbb07d703687bf168626665a8a7d8bc1' # jsoncons-1.10.0.tar.gz
     'd6ec9261d4391148f5c21dfb02be410214d42ea675f1558a826042d63f495094' # phosphor-branding-0.3.1.tar.gz
-    '2f26ca8acb25fb64600909f95edccbbcf3c149c172a1ce35d37a850bf8c528a2' # phosphor-shader-packs-45011e148981bfdb9ba6990786bbad9009c4bcc1.tar.gz
-    '584e800a4eaf08ab3a9244d1eb234023792c68d7731915cf068531e6d04be330' # phosphor-components-48e05478efca4121158955375e853b2176bfa0c3.tar.gz
-    '6ed40a8c66af7aa1fa31ee0e340db0cf21cffa4dff17a902d458dac5b1963060' # phosphor-engine-libs-0e6f1000529a0ffbda63a1ac2f24caa96dd555b5.tar.gz
+    '4b5a6b5cb8884bcf83fae7e0104a8b4a470b6fa543ca2a16009b584245eac99d' # phosphor-shader-packs-83f60ea1963569eb975cebfe5b9e43f4da24ae53.tar.gz
+    'dc56e84195f60ad27c82a415dd66ff8373721824fe15662c52bb70022c495776' # phosphor-components-c3b3412d6f4b1250f3bbcb23d3e994c4c8312d89.tar.gz
+    'e696132339b4553b1e65e20d9b67a143f65f519c5d032e08b43e4cef2b36159a' # phosphor-engine-libs-acff51a1290fa4cc41e95885669ec7d0723e7a27.tar.gz
     'df64d66dffb8a711e4207cf0e297da3b6b586ddde10ab4f33dca00ede13fca0e' # kbuildsycoca.hook
     'd8066b6186c622bfc2e3f0ea59cc01a6c58869eab96219106a1b546b0664530e' # plasmazones-refresh-sycoca
 )
