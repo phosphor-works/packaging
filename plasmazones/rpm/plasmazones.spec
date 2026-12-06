@@ -75,8 +75,8 @@ Source3:        https://github.com/phosphor-works/branding/releases/download/v0.
 Source4:        https://github.com/phosphor-works/phosphor-libs/archive/cb0b8c460db7e90147ff2ad862338dcf864af14e.tar.gz#/phosphor-libs-cb0b8c460db7e90147ff2ad862338dcf864af14e.tar.gz
 # The surface decoration packs commit, pinned in the same file. Shader source
 # and metadata the build installs as data, so no bundled() provide.
-# phosphor-shader-packs-01c1543f55f03ac3cff10bdaf5a280a9fb7c64ac.tar.gz sha256 89a18a71553bb77f9d29177a838cb0c2079ae4ae66dae5218b7ecc2efdf05d12
-Source5:        https://github.com/phosphor-works/phosphor-shader-packs/archive/01c1543f55f03ac3cff10bdaf5a280a9fb7c64ac.tar.gz#/phosphor-shader-packs-01c1543f55f03ac3cff10bdaf5a280a9fb7c64ac.tar.gz
+# phosphor-shader-packs-180f9506b8725e612959b166b75fef8a372237a7.tar.gz sha256 df6c5cea684ee289a5e690df1a5ea07ad80cfc7b5aad1b6ed7d0f5a29757da2f
+Source5:        https://github.com/phosphor-works/phosphor-shader-packs/archive/180f9506b8725e612959b166b75fef8a372237a7.tar.gz#/phosphor-shader-packs-180f9506b8725e612959b166b75fef8a372237a7.tar.gz
 # The phosphor-components commit, pinned in the same file: the QML components
 # the overlays, settings app and editor draw with, built from it into the
 # executables, and its catalogs.

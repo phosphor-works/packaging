@@ -71,13 +71,13 @@ source=(
     "luau-0.745.tar.gz::https://github.com/luau-lang/luau/archive/refs/tags/0.745.tar.gz"
     "jsoncons-1.10.0.tar.gz::https://github.com/danielaparker/jsoncons/archive/refs/tags/v1.10.0.tar.gz"
     "phosphor-branding-0.3.1.tar.gz::https://github.com/phosphor-works/branding/releases/download/v0.3.1/phosphor-branding-0.3.1.tar.gz"
-    "phosphor-shader-packs-01c1543f55f03ac3cff10bdaf5a280a9fb7c64ac.tar.gz::https://github.com/phosphor-works/phosphor-shader-packs/archive/01c1543f55f03ac3cff10bdaf5a280a9fb7c64ac.tar.gz"
+    "phosphor-shader-packs-180f9506b8725e612959b166b75fef8a372237a7.tar.gz::https://github.com/phosphor-works/phosphor-shader-packs/archive/180f9506b8725e612959b166b75fef8a372237a7.tar.gz"
     "phosphor-components-2865d51c370d8515417253c94fe6e02dc8545b5c.tar.gz::https://github.com/phosphor-works/phosphor-components/archive/2865d51c370d8515417253c94fe6e02dc8545b5c.tar.gz"
     "phosphor-engine-libs-a03b90d07c8d6ea18a7db64e4fd73da9de58537f.tar.gz::https://github.com/phosphor-works/phosphor-engine-libs/archive/a03b90d07c8d6ea18a7db64e4fd73da9de58537f.tar.gz"
     "kbuildsycoca.hook"
     "plasmazones-refresh-sycoca"
 )
-noextract=('phosphor-libs-cb0b8c460db7e90147ff2ad862338dcf864af14e.tar.gz' 'luau-0.745.tar.gz' 'jsoncons-1.10.0.tar.gz' 'phosphor-branding-0.3.1.tar.gz' 'phosphor-shader-packs-01c1543f55f03ac3cff10bdaf5a280a9fb7c64ac.tar.gz' 'phosphor-components-2865d51c370d8515417253c94fe6e02dc8545b5c.tar.gz' 'phosphor-engine-libs-a03b90d07c8d6ea18a7db64e4fd73da9de58537f.tar.gz')
+noextract=('phosphor-libs-cb0b8c460db7e90147ff2ad862338dcf864af14e.tar.gz' 'luau-0.745.tar.gz' 'jsoncons-1.10.0.tar.gz' 'phosphor-branding-0.3.1.tar.gz' 'phosphor-shader-packs-180f9506b8725e612959b166b75fef8a372237a7.tar.gz' 'phosphor-components-2865d51c370d8515417253c94fe6e02dc8545b5c.tar.gz' 'phosphor-engine-libs-a03b90d07c8d6ea18a7db64e4fd73da9de58537f.tar.gz')
 # The first entry is 'SKIP' so local `makepkg -p PKGBUILD` doesn't fail its
 # integrity check on the placeholder pkgver. plasmazones-release.yml templates the
 # real sha256 into that entry, and only that one, when publishing to AUR (see the
@@ -89,7 +89,7 @@ sha256sums=(
     '53c22773bace6cabbabaead576fbc08d11a0317fce11a3dbf9d027dda6849248' # luau-0.745.tar.gz
     'c829350a2eece662beb378143e2ab1c1cbb07d703687bf168626665a8a7d8bc1' # jsoncons-1.10.0.tar.gz
     'd6ec9261d4391148f5c21dfb02be410214d42ea675f1558a826042d63f495094' # phosphor-branding-0.3.1.tar.gz
-    '89a18a71553bb77f9d29177a838cb0c2079ae4ae66dae5218b7ecc2efdf05d12' # phosphor-shader-packs-01c1543f55f03ac3cff10bdaf5a280a9fb7c64ac.tar.gz
+    'df6c5cea684ee289a5e690df1a5ea07ad80cfc7b5aad1b6ed7d0f5a29757da2f' # phosphor-shader-packs-180f9506b8725e612959b166b75fef8a372237a7.tar.gz
     'b805fd7ca28d17a38fb58fbee3799a44647f945000355884987823c436dea716' # phosphor-components-2865d51c370d8515417253c94fe6e02dc8545b5c.tar.gz
     'a79ba1a3206fd23106a0eaf3899b50f363fdff961c6f3e18a79fa92b171c1b8f' # phosphor-engine-libs-a03b90d07c8d6ea18a7db64e4fd73da9de58537f.tar.gz
     'df64d66dffb8a711e4207cf0e297da3b6b586ddde10ab4f33dca00ede13fca0e' # kbuildsycoca.hook
