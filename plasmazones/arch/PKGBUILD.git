@@ -70,26 +70,26 @@ conflicts=('plasmazones' 'plasmazones-bin')
 # its script, which are files of this directory and not of PlasmaZones.
 source=(
     "$pkgname::git+$url.git"
-    "phosphor-libs-e270bf2336f42e1610e769e14205788ec15722bd.tar.gz::https://github.com/phosphor-works/phosphor-libs/archive/e270bf2336f42e1610e769e14205788ec15722bd.tar.gz"
+    "phosphor-libs-9bca6c5bdfd034d26f35fb3e9eef5a764c47fd81.tar.gz::https://github.com/phosphor-works/phosphor-libs/archive/9bca6c5bdfd034d26f35fb3e9eef5a764c47fd81.tar.gz"
     "luau-0.745.tar.gz::https://github.com/luau-lang/luau/archive/refs/tags/0.745.tar.gz"
     "jsoncons-1.10.0.tar.gz::https://github.com/danielaparker/jsoncons/archive/refs/tags/v1.10.0.tar.gz"
     "phosphor-branding-0.3.1.tar.gz::https://github.com/phosphor-works/branding/releases/download/v0.3.1/phosphor-branding-0.3.1.tar.gz"
     "phosphor-shader-packs-af9638df9dfcd0baf01a780b66fa25a85e90a5f4.tar.gz::https://github.com/phosphor-works/phosphor-shader-packs/archive/af9638df9dfcd0baf01a780b66fa25a85e90a5f4.tar.gz"
-    "phosphor-components-41a85deb0b6ad3da74fe87040704e1f7b5c3b5f4.tar.gz::https://github.com/phosphor-works/phosphor-components/archive/41a85deb0b6ad3da74fe87040704e1f7b5c3b5f4.tar.gz"
-    "phosphor-engine-libs-fdd60a117325029054810c0e1fa83496464b53bb.tar.gz::https://github.com/phosphor-works/phosphor-engine-libs/archive/fdd60a117325029054810c0e1fa83496464b53bb.tar.gz"
+    "phosphor-components-5fdd9638dad522160e32ffc90736bbcf2940b1cd.tar.gz::https://github.com/phosphor-works/phosphor-components/archive/5fdd9638dad522160e32ffc90736bbcf2940b1cd.tar.gz"
+    "phosphor-engine-libs-a1b9686c2038b80a7e6d449a5980b69a4ca82354.tar.gz::https://github.com/phosphor-works/phosphor-engine-libs/archive/a1b9686c2038b80a7e6d449a5980b69a4ca82354.tar.gz"
     "kbuildsycoca.hook"
     "plasmazones-refresh-sycoca"
 )
-noextract=('phosphor-libs-e270bf2336f42e1610e769e14205788ec15722bd.tar.gz' 'luau-0.745.tar.gz' 'jsoncons-1.10.0.tar.gz' 'phosphor-branding-0.3.1.tar.gz' 'phosphor-shader-packs-af9638df9dfcd0baf01a780b66fa25a85e90a5f4.tar.gz' 'phosphor-components-41a85deb0b6ad3da74fe87040704e1f7b5c3b5f4.tar.gz' 'phosphor-engine-libs-fdd60a117325029054810c0e1fa83496464b53bb.tar.gz')
+noextract=('phosphor-libs-9bca6c5bdfd034d26f35fb3e9eef5a764c47fd81.tar.gz' 'luau-0.745.tar.gz' 'jsoncons-1.10.0.tar.gz' 'phosphor-branding-0.3.1.tar.gz' 'phosphor-shader-packs-af9638df9dfcd0baf01a780b66fa25a85e90a5f4.tar.gz' 'phosphor-components-5fdd9638dad522160e32ffc90736bbcf2940b1cd.tar.gz' 'phosphor-engine-libs-a1b9686c2038b80a7e6d449a5980b69a4ca82354.tar.gz')
 sha256sums=(
     'SKIP'
-    'e3500febc3f5f695022d379bedf033450a9fe4724131aeba891ae9208fcd5cba' # phosphor-libs-e270bf2336f42e1610e769e14205788ec15722bd.tar.gz
+    'b6e67a683e34a52aefb0f89b9048d19d50e8efae998c75e2dc7bcc35bf872f57' # phosphor-libs-9bca6c5bdfd034d26f35fb3e9eef5a764c47fd81.tar.gz
     '53c22773bace6cabbabaead576fbc08d11a0317fce11a3dbf9d027dda6849248' # luau-0.745.tar.gz
     'c829350a2eece662beb378143e2ab1c1cbb07d703687bf168626665a8a7d8bc1' # jsoncons-1.10.0.tar.gz
     'd6ec9261d4391148f5c21dfb02be410214d42ea675f1558a826042d63f495094' # phosphor-branding-0.3.1.tar.gz
     '6ad7adfc7aa8e93a4339c50f8259590cd9a3aac5d0ec91d146a269116f005cdc' # phosphor-shader-packs-af9638df9dfcd0baf01a780b66fa25a85e90a5f4.tar.gz
-    'f1cf2dba65bedc1b6fdf4c7da0eb9eaceccfe10a86587935b7f604262bcf6834' # phosphor-components-41a85deb0b6ad3da74fe87040704e1f7b5c3b5f4.tar.gz
-    'd9b5d77fe17b6e4ccfbe28082463f9ebd611bec6f66756e4242e1d3330a716ca' # phosphor-engine-libs-fdd60a117325029054810c0e1fa83496464b53bb.tar.gz
+    '333b6c3d7a27909a1611100134fa18ae9aa9ce61d20399ebd51e4119dedfe271' # phosphor-components-5fdd9638dad522160e32ffc90736bbcf2940b1cd.tar.gz
+    'c01d5481739ed2b6937dd3627e79274334f85eec60d07957deca7d5ee1a20ac8' # phosphor-engine-libs-a1b9686c2038b80a7e6d449a5980b69a4ca82354.tar.gz
     'df64d66dffb8a711e4207cf0e297da3b6b586ddde10ab4f33dca00ede13fca0e' # kbuildsycoca.hook
     'd8066b6186c622bfc2e3f0ea59cc01a6c58869eab96219106a1b546b0664530e' # plasmazones-refresh-sycoca
 )
