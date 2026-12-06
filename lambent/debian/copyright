@@ -1,0 +1,57 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Lambent
+Upstream-Contact: Phosphor Works Team <fuddlesworth@users.noreply.github.com>
+Source: https://github.com/phosphor-works/Lambent
+
+Files: *
+Copyright: 2026 Phosphor Works Team
+License: GPL-3.0-or-later
+
+Files: packaging/deps/phosphor-libs-*
+       packaging/deps/phosphor-shell-libs-*
+       packaging/deps/phosphor-engine-libs-*
+Copyright: 2026 Phosphor Works Team
+License: LGPL-2.1-or-later
+Comment: The Phosphor libraries, at the commits that cmake/LambentDependencies.cmake
+ pins. Lambent installs a private copy of them. The Wayland protocols that
+ phosphor-wayland compiles in are MIT or HPND-sell-variant, as each protocol
+ file says.
+
+Files: packaging/deps/phosphor-shader-packs-*
+Copyright: 2026 Phosphor Works Team
+License: LGPL-2.1-or-later
+Comment: The surface decoration packs. Some shaders are GPL-3.0-or-later or
+ BSD-3-Clause, as their own headers say.
+
+Files: packaging/deps/phosphor-branding-*
+Copyright: 2026 Phosphor Works Team
+License: CC-BY-SA-4.0
+
+Files: packaging/deps/luau-*
+Copyright: Roblox Corporation and Lua.org, PUC-Rio, as LICENSE.txt of the archive says
+License: MIT
+
+Files: packaging/deps/jsoncons-*
+Copyright: Daniel Parker, as LICENSE of the archive says
+License: BSL-1.0
+
+License: GPL-3.0-or-later
+ On Debian systems, the complete text of the GNU General Public License
+ version 3 can be found in /usr/share/common-licenses/GPL-3.
+
+License: LGPL-2.1-or-later
+ On Debian systems, the complete text of the GNU Lesser General Public
+ License version 2.1 can be found in /usr/share/common-licenses/LGPL-2.1.
+
+License: CC-BY-SA-4.0
+ The complete text is at https://creativecommons.org/licenses/by-sa/4.0/legalcode
+ and in LICENSE of the branding archive.
+
+License: MIT
+ The complete text is in LICENSE.txt of the Luau archive. The Luau runtime is
+ not in an installed file. The MIT notices of the Wayland protocols are in
+ /usr/share/licenses/lambent/LICENSE.wayland-protocols of this package.
+
+License: BSL-1.0
+ The complete text is in /usr/share/licenses/lambent/LICENSE.jsoncons of this
+ package.

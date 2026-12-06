@@ -1,0 +1,93 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Afterglow
+Upstream-Contact: Phosphor Works Team <fuddlesworth@users.noreply.github.com>
+Source: https://github.com/phosphor-works/Afterglow
+
+Files: *
+Copyright: 2026 Phosphor Works Team
+License: GPL-3.0-or-later
+Comment: Some files carry another license in their own SPDX header, for
+ example the Unicode data (Unicode-3.0) and the LGPL-2.1-or-later libraries
+ in libs/. REUSE.toml of Afterglow lists the files that cannot carry a header.
+
+Files: packaging/deps/phosphor-libs-*
+Copyright: 2026 Phosphor Works Team
+License: LGPL-2.1-or-later
+Comment: The Phosphor libraries, at the commit that
+ cmake/AfterglowDependencies.cmake pins. Afterglow installs a private copy of
+ them. The Wayland protocols that phosphor-wayland compiles in are MIT or
+ HPND-sell-variant, as each protocol file says.
+
+Files: packaging/deps/phosphor-branding-*
+Copyright: 2026 Phosphor Works Team
+License: CC-BY-SA-4.0
+
+Files: packaging/deps/luau-*
+Copyright: Roblox Corporation and Lua.org, PUC-Rio, as LICENSE.txt of the archive says
+License: MIT
+
+Files: packaging/deps/jsoncons-*
+Copyright: Daniel Parker, as LICENSE of the archive says
+License: BSL-1.0
+
+Files: packaging/deps/zlib-ng-*
+Copyright: the authors that LICENSE.md of the archive names
+License: Zlib
+
+Files: packaging/deps/xxHash-*
+Copyright: Yann Collet, as LICENSE of the archive says
+License: BSD-2-Clause
+
+Files: packaging/deps/libpng-*
+Copyright: the authors that LICENSE of the archive names
+License: libpng-2.0
+
+Files: packaging/deps/libjpeg-turbo-*
+Copyright: the authors that LICENSE.md of the archive names
+License: IJG AND BSD-3-Clause AND Zlib
+
+Files: packaging/deps/libwebp-*
+Copyright: Google Inc., as COPYING of the archive says
+License: BSD-3-Clause
+
+Files: packaging/deps/lcms2-*
+Copyright: Marti Maria Saguer, as LICENSE of the archive says
+License: MIT
+
+License: GPL-3.0-or-later
+ On Debian systems, the complete text of the GNU General Public License
+ version 3 can be found in /usr/share/common-licenses/GPL-3.
+
+License: LGPL-2.1-or-later
+ On Debian systems, the complete text of the GNU Lesser General Public
+ License version 2.1 can be found in /usr/share/common-licenses/LGPL-2.1.
+
+License: CC-BY-SA-4.0
+ The complete text is in /usr/share/licenses/afterglow/CC-BY-SA-4.0.txt of
+ this package.
+
+License: MIT
+ The complete texts are in /usr/share/licenses/afterglow/ of this package.
+
+License: BSL-1.0
+ The complete text is in /usr/share/licenses/afterglow/LICENSE.jsoncons of this
+ package.
+
+License: Zlib
+ The complete text is in /usr/share/licenses/afterglow/LICENSE.zlib-ng of
+ this package.
+
+License: BSD-2-Clause
+ The complete text is in /usr/share/licenses/afterglow/LICENSE.xxHash of
+ this package.
+
+License: libpng-2.0
+ The complete text is in /usr/share/licenses/afterglow/LICENSE.libpng of this
+ package.
+
+License: IJG
+ The complete text is in /usr/share/licenses/afterglow/README.ijg of this
+ package.
+
+License: BSD-3-Clause
+ The complete texts are in /usr/share/licenses/afterglow/ of this package.

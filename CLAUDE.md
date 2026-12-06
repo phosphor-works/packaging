@@ -29,7 +29,10 @@ superbuild.
 The recipes of PlasmaZones are in `plasmazones/`, and its release and KWin rebuild-watch workflows are in
 `.github/workflows/` (workspace#43). PlasmaZones' default branch holds no recipe and no release workflow, and its
 `release-dispatch.yml` sends each `v*` tag here. No release has been published from here yet: 3.5.5 and its
-revisions were published by the `release.yml` inside each 3.5.x tag. The other apps do not release from here yet.
+revisions were published by the `release.yml` inside each 3.5.x tag.
+
+Lambent and Afterglow have no release yet. Their recipes are in `lambent/` and `afterglow/`, and `app-packages.yml`
+builds them and publishes nothing (workspace#64).
 
 The recipes of this repository describe the install layout of PlasmaZones' default branch, the 3.6 line. A 3.5.x
 tag carries its own recipes at `packaging/`, which describe its older layout. The release workflow uses the
@@ -65,14 +68,20 @@ plasmazones/                          — the recipes of PlasmaZones
   obs/                                — the OBS source service and generate-dsc.sh
   local-install/                      — install.sh and uninstall.sh of the release tarball, and web-install.sh
   generate-changelog.sh               — the Debian and RPM changelogs and the release notes, from CHANGELOG.md
+lambent/, afterglow/                  — the build-only recipes of Lambent and Afterglow
+  arch/PKGBUILD                       — the Arch recipe
+  debian/                             — the Debian recipe
+  rpm/                                — the RPM recipe
+  smoke-test.sh                       — checks the installed package: libraries, run paths, the program starts
 .github/workflows/
   plasmazones-release.yml             — builds and publishes a PlasmaZones tag
   plasmazones-rebuild-watch.yml       — rebuilds the latest release when a distribution moves KWin
   plasmazones-recipes.yml             — checks the recipes against PlasmaZones
+  app-packages.yml                    — builds the packages of Lambent and Afterglow, and publishes nothing
   cache-cleanup.yml                   — deletes the compiler caches no release run restores
 ```
 
-The Nix recipe and modules of PlasmaZones stay in `PlasmaZones/nix/`, beside the flake that imports them. The COPR
+The Nix recipe and modules of each app stay in the app, beside the flake that imports them. The COPR
 package builds from a webhook on PlasmaZones: its `.copr/Makefile` takes `plasmazones/rpm/plasmazones.spec` and
 `plasmazones/generate-changelog.sh` from this repository.
 
@@ -117,6 +126,12 @@ PLASMAZONES_PACKAGING_DIR=$PWD python3 ../PlasmaZones/tools/check-conventions.py
 `plasmazones-recipes.yml` runs them on every pull request and push, against the PlasmaZones branch of the same name
 when there is one and against `main` otherwise. PlasmaZones' CI runs them against this repository the same way.
 `workspace/tools/sync --check` also checks each archive that a recipe bundles against the pins of the app.
+
+`app-packages.yml` builds the recipes of Lambent and Afterglow on Debian testing, Fedora 44 and Arch, from the default
+branch of each app, or from the branch of the same name in a change set. It installs each package in a clean
+container and runs `smoke-test.sh` of the app, and it builds the Nix package of each app's flake, which runs the tests
+of the app. It runs on a pull request or a push that changes these recipes or the workflow, and every week, because
+the apps move their pins on their default branch. It publishes nothing: each package is a workflow artifact.
 
 Do not run `plasmazones-release.yml` or `plasmazones-rebuild-watch.yml` to test a change: both publish. A pull
 request that changes the release workflow or a recipe builds every package and publishes nothing. Open it with the

@@ -1,0 +1,366 @@
+# Build the packages of the apps that do not release yet, and publish nothing
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Lambent and Afterglow have no release yet (workspace#64). Their recipes are in
+# lambent/ and afterglow/ of this repository. This workflow builds each recipe
+# from the default branch of its app, installs the package in a clean container
+# of its distribution and starts the program once. It also builds the Nix
+# package of each app's flake, which runs the test suite of the app in the
+# sandbox. Every package is a workflow artifact. Nothing goes to a release, a
+# package repository or a third-party host: no job has a write permission or a
+# secret, other than the read-only Actions token that the Nix job gives to Nix
+# for GitHub downloads.
+#
+# Each job checks out the app and copies the recipes of the app to packaging/
+# in that tree, as plasmazones-release.yml does for PlasmaZones. The version of
+# each package is the version in the project() call of the app.
+
+name: App packages
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/app-packages.yml
+      - lambent/**
+      - afterglow/**
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/app-packages.yml
+      - lambent/**
+      - afterglow/**
+  # The apps move their pins on their default branch. A weekly build shows a
+  # recipe that no longer matches the app.
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-packages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The commit and the version of each app. A pull request builds the branch of
+  # its own name in an app when there is one (a change set), and the default
+  # branch otherwise.
+  source:
+    name: Pick the app commits
+    runs-on: ubuntu-latest
+    outputs:
+      lambent_ref: ${{ steps.pick.outputs.lambent_ref }}
+      lambent_version: ${{ steps.pick.outputs.lambent_version }}
+      afterglow_ref: ${{ steps.pick.outputs.afterglow_ref }}
+      afterglow_version: ${{ steps.pick.outputs.afterglow_version }}
+    steps:
+      - name: Pick the commit and the version of each app
+        id: pick
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          for app in Lambent Afterglow; do
+              url="https://github.com/phosphor-works/$app"
+              ref=HEAD
+              if [[ -n "${HEAD_REF:-}" ]] && git ls-remote --exit-code --heads "$url" "refs/heads/$HEAD_REF" >/dev/null; then
+                  ref="refs/heads/$HEAD_REF"
+              fi
+              sha="$(git ls-remote "$url" "$ref" | awk 'NR == 1 { print $1 }')"
+              [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no commit for $ref of $app"; exit 1; }
+              version="$(curl -fsSL "https://raw.githubusercontent.com/phosphor-works/$app/$sha/CMakeLists.txt" \
+                  | sed -n -E 's/^project\([A-Za-z]+ VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | head -n 1)"
+              [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::no project() version in $app at $sha"; exit 1; }
+              key="${app,,}"
+              echo "${key}_ref=$sha" >> "$GITHUB_OUTPUT"
+              echo "${key}_version=$version" >> "$GITHUB_OUTPUT"
+              echo "$app: $version at $sha ($ref)"
+          done
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Debian
+  # ═══════════════════════════════════════════════════════════════════════════
+  deb:
+    name: .deb (${{ matrix.app }}, Debian testing)
+    needs: source
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: lambent
+            repo: Lambent
+            pins: cmake/LambentDependencies.cmake
+          - app: afterglow
+            repo: Afterglow
+            pins: cmake/AfterglowDependencies.cmake
+    container:
+      image: debian:testing
+    env:
+      REF: ${{ needs.source.outputs[format('{0}_ref', matrix.app)] }}
+      VERSION: ${{ needs.source.outputs[format('{0}_version', matrix.app)] }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install the prerequisites
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates dpkg-dev fakeroot
+
+      - name: Check out the app
+        uses: actions/checkout@v7
+        with:
+          repository: phosphor-works/${{ matrix.repo }}
+          ref: ${{ env.REF }}
+
+      - name: Check out the recipes
+        uses: actions/checkout@v7
+        with:
+          path: .packaging
+          sparse-checkout: ${{ matrix.app }}
+
+      - name: Put the recipes in the source tree
+        run: |
+          set -euo pipefail
+          rm -rf packaging debian
+          cp -a ".packaging/${{ matrix.app }}" packaging
+          rm -rf .packaging
+          ln -s packaging/debian debian
+
+      - name: Install the build dependencies from debian/control
+        run: |
+          set -euo pipefail
+          apt-get build-dep -y --no-install-recommends ./
+
+      # debian/rules gives packaging/deps to CMake as PHOSPHOR_DEPS_ARCHIVES.
+      - name: Fetch the pinned archives
+        run: cmake -DPHOSPHOR_DEPS_FETCH="$PWD/packaging/deps" -P "${{ matrix.pins }}"
+
+      - name: Set the version
+        run: |
+          set -euo pipefail
+          sed -i "1s/^${{ matrix.app }} ([^)]*)/${{ matrix.app }} ($VERSION-1)/" debian/changelog
+          head -n 1 debian/changelog
+
+      - name: Build the package
+        run: |
+          set -euo pipefail
+          dpkg-buildpackage -us -uc -b
+          mkdir -p dist
+          mv ../*.deb dist/
+          ls -l dist
+
+      - name: Install the package and start the program
+        run: |
+          set -euo pipefail
+          apt-get install -y --no-install-recommends ./dist/${{ matrix.app }}_*.deb
+          bash packaging/smoke-test.sh
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.app }}-deb-debian-testing
+          path: dist/*.deb
+          retention-days: 7
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Fedora
+  # ═══════════════════════════════════════════════════════════════════════════
+  rpm:
+    name: .rpm (${{ matrix.app }}, Fedora 44)
+    needs: source
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: lambent
+            repo: Lambent
+          - app: afterglow
+            repo: Afterglow
+    container:
+      image: fedora:44
+    env:
+      REF: ${{ needs.source.outputs[format('{0}_ref', matrix.app)] }}
+      VERSION: ${{ needs.source.outputs[format('{0}_version', matrix.app)] }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install the prerequisites
+        run: dnf install -y git rpm-build rpmdevtools 'dnf-command(builddep)'
+
+      - name: Check out the app
+        uses: actions/checkout@v7
+        with:
+          repository: phosphor-works/${{ matrix.repo }}
+          ref: ${{ env.REF }}
+          path: ${{ matrix.repo }}-${{ env.VERSION }}
+
+      - name: Check out the recipes
+        uses: actions/checkout@v7
+        with:
+          path: .packaging
+          sparse-checkout: ${{ matrix.app }}
+
+      # The source tarball has the name and the top directory of the GitHub
+      # archive of the tag, as Source0 says. spectool downloads every other
+      # source from its URL, so the URLs of the spec are what the build uses.
+      # CMake checks each archive against its pin before it unpacks it.
+      - name: Prepare the sources
+        run: |
+          set -euo pipefail
+          rpmdev-setuptree
+          spec="$HOME/rpmbuild/SPECS/${{ matrix.app }}.spec"
+          cp ".packaging/${{ matrix.app }}/rpm/${{ matrix.app }}.spec" "$spec"
+          sed -i "s/^Version:.*/Version:        $VERSION/" "$spec"
+          tar --exclude=.git -czf "$HOME/rpmbuild/SOURCES/${{ matrix.app }}-$VERSION.tar.gz" "${{ matrix.repo }}-$VERSION"
+          spectool -g -R "$spec"
+          ls -l "$HOME/rpmbuild/SOURCES"
+
+      - name: Install the build dependencies from the spec
+        run: dnf builddep -y "$HOME/rpmbuild/SPECS/${{ matrix.app }}.spec"
+
+      - name: Build the package
+        run: |
+          set -euo pipefail
+          rpmbuild -bb "$HOME/rpmbuild/SPECS/${{ matrix.app }}.spec"
+          mkdir -p dist
+          cp "$HOME"/rpmbuild/RPMS/*/*.rpm dist/
+          ls -l dist
+
+      - name: Install the package and start the program
+        run: |
+          set -euo pipefail
+          dnf install -y "./dist/${{ matrix.app }}-$VERSION"-*.x86_64.rpm
+          bash ".packaging/${{ matrix.app }}/smoke-test.sh"
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.app }}-rpm-fedora-44
+          path: dist/*.rpm
+          retention-days: 7
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Arch
+  # ═══════════════════════════════════════════════════════════════════════════
+  arch:
+    name: .pkg.tar.zst (${{ matrix.app }}, Arch)
+    needs: source
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: lambent
+            repo: Lambent
+          - app: afterglow
+            repo: Afterglow
+    container:
+      image: archlinux:latest
+    env:
+      REF: ${{ needs.source.outputs[format('{0}_ref', matrix.app)] }}
+      VERSION: ${{ needs.source.outputs[format('{0}_version', matrix.app)] }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install the prerequisites
+        run: |
+          set -euo pipefail
+          pacman -Syu --noconfirm --needed base-devel git sudo
+          useradd -m builder
+          echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
+
+      - name: Check out the app
+        uses: actions/checkout@v7
+        with:
+          repository: phosphor-works/${{ matrix.repo }}
+          ref: ${{ env.REF }}
+          path: ${{ matrix.repo }}-${{ env.VERSION }}
+
+      - name: Check out the recipes
+        uses: actions/checkout@v7
+        with:
+          path: .packaging
+          sparse-checkout: ${{ matrix.app }}
+
+      # The source tarball goes next to the PKGBUILD under the name of its
+      # source entry, so makepkg uses it and does not download the tag.
+      # makepkg downloads every other source and checks its SHA-256 sum.
+      - name: Prepare the PKGBUILD
+        run: |
+          set -euo pipefail
+          mkdir build
+          cp -a ".packaging/${{ matrix.app }}/arch/." build/
+          sed -i "s/^pkgver=.*/pkgver=$VERSION/" build/PKGBUILD
+          tar --exclude=.git -czf "build/${{ matrix.app }}-$VERSION.tar.gz" "${{ matrix.repo }}-$VERSION"
+          chown -R builder:builder build
+
+      - name: Build the package
+        run: |
+          set -euo pipefail
+          cd build
+          su builder -c "makepkg -s --noconfirm"
+          mkdir -p ../dist
+          mv ./*.pkg.tar.zst ../dist/
+          ls -l ../dist
+
+      - name: Install the package and start the program
+        run: |
+          set -euo pipefail
+          pacman -U --noconfirm dist/${{ matrix.app }}-[0-9]*.pkg.tar.zst
+          bash ".packaging/${{ matrix.app }}/smoke-test.sh"
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.app }}-arch
+          path: dist/*.pkg.tar.zst
+          retention-days: 7
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Nix
+  # ═══════════════════════════════════════════════════════════════════════════
+  # The Nix recipe of each app stays in the app, beside its flake, as
+  # PlasmaZones' does. The package runs the test suite of the app.
+  nix:
+    name: Nix (${{ matrix.app }})
+    needs: source
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: lambent
+            repo: Lambent
+          - app: afterglow
+            repo: Afterglow
+    env:
+      REF: ${{ needs.source.outputs[format('{0}_ref', matrix.app)] }}
+    steps:
+      - name: Check out the app
+        uses: actions/checkout@v7
+        with:
+          repository: phosphor-works/${{ matrix.repo }}
+          ref: ${{ env.REF }}
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the package
+        run: nix build -L --fallback .#default
+
+      - name: Start the program
+        run: QT_QPA_PLATFORM=offscreen "./result/bin/${{ matrix.app }}" --version
