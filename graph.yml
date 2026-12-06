@@ -1,0 +1,103 @@
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: CC0-1.0
+#
+# Who depends on whom, for the rebuild watch (.github/workflows/rebuild-watch.yml,
+# workspace#44). tools/rebuild-plan.py reads this file.
+#
+# Each package is built from the source of one app with the recipes in the
+# directory of the same name. A package depends on system dependencies of the
+# distributions ("triggers") and on the phosphor-works libraries that its app
+# pins ("libraries").
+#
+# - A trigger is a system package that the watch probes in each channel. When
+#   the version that a channel ships differs from the version that a package
+#   was built against, in the parts that "compare" names, the package needs a
+#   rebuild. KWin: the effect plugin of PlasmaZones holds the exact KWin
+#   version, so every change counts. Qt: the apps and the Phosphor libraries
+#   use Qt private APIs, so a new minor version (6.10 to 6.11) counts.
+# - A library is not probed. A library release reaches an app through a pin
+#   bump in the app, and that commit of the app builds the new package. The
+#   list here says which recipes a pin bump changes. tools/rebuild-plan.py
+#   checks it against the pins of each app (--check-libraries).
+#
+# A package with "release" has published releases. The watch never publishes
+# one of its rebuilds by itself: it builds the latest release with nothing
+# published, and opens an issue. A package without "release" has no release,
+# and the watch only starts the build of its recipes ("build").
+
+channels:
+  arch:
+    image: archlinux:latest
+    refresh: |-
+      pacman -Sy --noconfirm >/dev/null
+    query:
+      kwin: |-
+        pacman -Si kwin | sed -n 's/^Version *: *//p'
+      qt: |-
+        pacman -Si qt6-base | sed -n 's/^Version *: *//p'
+  debian-unstable:
+    image: debian:unstable
+    refresh: |-
+      apt-get update -qq >/dev/null
+    query:
+      kwin: |-
+        apt-cache policy kwin-dev | sed -n 's/^  Candidate: *//p'
+      qt: |-
+        apt-cache policy qt6-base-dev | sed -n 's/^  Candidate: *//p'
+  fedora-44:
+    image: fedora:44
+    refresh: "true"
+    query:
+      kwin: |-
+        dnf -q repoquery --queryformat '%{version}\n' kwin | sort -V | tail -n 1
+      qt: |-
+        dnf -q repoquery --queryformat '%{version}\n' qt6-qtbase | sort -V | tail -n 1
+  fedora-45:
+    image: fedora:45
+    refresh: "true"
+    query:
+      kwin: |-
+        dnf -q repoquery --queryformat '%{version}\n' kwin | sort -V | tail -n 1
+      qt: |-
+        dnf -q repoquery --queryformat '%{version}\n' qt6-qtbase | sort -V | tail -n 1
+  opensuse-tumbleweed:
+    image: opensuse/tumbleweed:latest
+    refresh: |-
+      zypper -n --gpg-auto-import-keys refresh --force >/dev/null
+    query:
+      kwin: |-
+        zypper -n info kwin6 | sed -n 's/^Version *: *//p'
+      qt: |-
+        zypper -n info libQt6Core6 | sed -n 's/^Version *: *//p'
+
+triggers:
+  kwin:
+    compare: full
+  qt:
+    compare: minor
+
+packages:
+  plasmazones:
+    repo: PlasmaZones
+    pins: cmake/PlasmaZonesDependencies.cmake
+    triggers: [kwin, qt]
+    libraries: [phosphor-libs, phosphor-engine-libs, phosphor-components, phosphor-shader-packs, branding]
+    release:
+      workflow: plasmazones-release.yml
+      # The asset of each release that records the versions it was built
+      # against, per channel: {"version", "pkgrel", "kwin": {...}, "qt": {...}}.
+      baseline: kwin-baseline.json
+  lambent:
+    repo: Lambent
+    pins: cmake/LambentDependencies.cmake
+    triggers: [qt]
+    libraries: [phosphor-libs, phosphor-shell-libs, phosphor-engine-libs, phosphor-shader-packs, branding]
+    build:
+      workflow: app-packages.yml
+  afterglow:
+    repo: Afterglow
+    pins: cmake/AfterglowDependencies.cmake
+    triggers: [qt]
+    libraries: [phosphor-libs, branding]
+    build:
+      workflow: app-packages.yml

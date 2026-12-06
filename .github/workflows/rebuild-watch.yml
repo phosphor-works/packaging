@@ -1,0 +1,399 @@
+# Rebuild watch: rebuild the packages whose KWin or Qt moved
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# graph.yml names each package, the system dependencies ("triggers": KWin, Qt)
+# that it depends on, and the channels (distributions) that it is built for.
+# This workflow probes the version of each trigger in each channel, compares
+# it with the version that each package was built against
+# (tools/rebuild-plan.py), and acts on each package that depends on a trigger
+# that moved. It never touches a package that does not depend on that
+# trigger.
+#
+# Nothing is published without the owner's word:
+#
+# | Run | What it does |
+# | --- | --- |
+# | Schedule (every 6 hours), or workflow_dispatch with no input | A package with releases (PlasmaZones): starts its release workflow with build_only for its latest release tag, which builds every package of that tag and publishes nothing, and opens an issue in this repository that says what moved and how to publish the rebuild. When that issue is open, a later run does neither again. A package with no release (Lambent, Afterglow): starts the workflow that builds its recipes (app-packages.yml), which publishes nothing. |
+# | workflow_dispatch with dry_run, and a pull request that changes the watch | Probes, compares and prints the plan. Starts nothing, opens nothing. |
+# | workflow_dispatch with publish set to a package | The owner's word to publish the rebuild of that package. Only when that package needs a rebuild: cuts the revision tag v<version>-r<N> at the commit of the latest release (when the release is immutable) or raises pkgrel, and starts the release workflow for it, which publishes. Only the owner starts this. |
+#
+# The baseline of a package with releases is an asset of its latest release
+# (kwin-baseline.json): the KWin and Qt versions per channel that the release
+# workflow built against. A package with no release has no baseline: its
+# recipes build from the default branch of its app, so the watch compares
+# with what its previous run saw, which it keeps in the Actions cache.
+
+name: Rebuild watch
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  pull_request:
+    paths:
+      - .github/workflows/rebuild-watch.yml
+      - graph.yml
+      - tools/rebuild-plan.py
+      - tools/test_rebuild_plan.py
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Probe and compare, and start nothing.'
+        type: boolean
+        default: false
+      publish:
+        description: 'The owner publishes the rebuild of this package (a package of graph.yml with releases). Empty: publish nothing.'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rebuild-watch-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  graph:
+    name: Read graph.yml
+    runs-on: ubuntu-latest
+    outputs:
+      channels: ${{ steps.read.outputs.channels }}
+      graph: ${{ steps.read.outputs.graph }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+
+      - name: Install PyYAML
+        run: python3 -m pip install --quiet pyyaml
+
+      - name: Test the plan
+        run: python3 -I tools/test_rebuild_plan.py
+
+      - name: Read the channels and the packages
+        id: read
+        run: |
+          set -euo pipefail
+          echo "channels=$(python3 -I tools/rebuild-plan.py channels --graph graph.yml)" >> "$GITHUB_OUTPUT"
+          echo "graph=$(python3 -I tools/rebuild-plan.py json --graph graph.yml)" >> "$GITHUB_OUTPUT"
+
+      # graph.yml names the libraries of each package. Each app pins them, so
+      # check the names against the pin file on the default branch of each app.
+      - name: Check the libraries against the pins of each app
+        run: |
+          set -euo pipefail
+          mkdir -p pins
+          args=()
+          while IFS=$'\t' read -r name repo pins; do
+              curl -fsSL "https://raw.githubusercontent.com/phosphor-works/$repo/HEAD/$pins" -o "pins/$name.cmake"
+              args+=("$name=pins/$name.cmake")
+          done < <(python3 -I -c '
+          import yaml
+          for name, p in yaml.safe_load(open("graph.yml"))["packages"].items():
+              print(name, p["repo"], p["pins"], sep="\t")')
+          python3 -I tools/rebuild-plan.py check-libraries --graph graph.yml "${args[@]}"
+
+  probe:
+    name: Probe (${{ matrix.channel }})
+    needs: graph
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.graph.outputs.channels) }}
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      # The probe script of each channel (tools/rebuild-plan.py) refreshes the
+      # package index and prints one "TRIGGER<tab>VERSION" line for each
+      # trigger. A rolling channel sometimes fails to refresh, so it is tried
+      # three times. A channel that cannot be read uploads nothing, and the
+      # plan does not count it as moved.
+      - name: Query the version of each trigger
+        shell: bash
+        env:
+          CHANNEL: ${{ matrix.channel }}
+          PROBE: ${{ matrix.probe }}
+        run: |
+          set -euo pipefail
+          mkdir -p current
+          for attempt in 1 2 3; do
+              if out="$(bash -euo pipefail -c "$PROBE")"; then
+                  break
+              fi
+              out=""
+              (( attempt < 3 )) && { echo "::warning::$CHANNEL: attempt $attempt failed, trying again in 60 s"; sleep 60; }
+          done
+          if [[ -z "$out" ]]; then
+              echo "::warning::$CHANNEL: could not read the versions"
+              exit 0
+          fi
+          # No jq or Python in the container: write the JSON by hand. The
+          # versions hold no quote or backslash.
+          json="{"
+          sep=""
+          while IFS=$'\t' read -r trigger version; do
+              json+="$sep\"$trigger\": \"$version\""
+              sep=", "
+          done <<<"$out"
+          echo "$json}" > "current/$CHANNEL.json"
+          cat "current/$CHANNEL.json"
+
+      - name: Upload the versions
+        uses: actions/upload-artifact@v7
+        with:
+          name: current-${{ matrix.channel }}
+          path: current/${{ matrix.channel }}.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  baseline:
+    name: Read the release baselines
+    needs: graph
+    runs-on: ubuntu-latest
+    steps:
+      # For each package with releases: its latest release, the commit of its
+      # tag, whether the release is immutable, and its baseline asset.
+      - name: Read the latest release of each package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GRAPH: ${{ needs.graph.outputs.graph }}
+        run: |
+          set -euo pipefail
+          mkdir -p baselines
+          while IFS=$'\t' read -r name repo asset; do
+              tag="$(gh api "repos/phosphor-works/$repo/releases/latest" --jq .tag_name)"
+              if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-r[2-9][0-9]*)?$ ]]; then
+                  echo "::error::$repo: the latest release tag '$tag' is not v<major>.<minor>.<patch>[-r<N>]"
+                  exit 1
+              fi
+              sha="$(gh api "repos/phosphor-works/$repo/commits/$tag" --jq .sha)"
+              immutable="$(gh release view "$tag" --repo "phosphor-works/$repo" --json isImmutable --jq .isImmutable)"
+              jq -n --arg tag "$tag" --arg sha "$sha" --arg immutable "$immutable" --arg repo "$repo" \
+                  '{tag: $tag, sha: $sha, immutable: ($immutable == "true"), repo: $repo}' > "baselines/$name.release.json"
+              if gh release download "$tag" --repo "phosphor-works/$repo" --pattern "$asset" --output "baselines/$name.json" 2>/dev/null; then
+                  echo "$repo $tag:"
+                  cat "baselines/$name.json"
+              else
+                  echo "::warning::$repo $tag has no $asset asset, so the watch compares nothing for it."
+              fi
+          done < <(jq -r '.packages | to_entries[] | select(.value.release) | [.key, .value.repo, .value.release.baseline] | @tsv' <<<"$GRAPH")
+
+      - name: Upload the baselines
+        uses: actions/upload-artifact@v7
+        with:
+          name: baselines
+          path: baselines/
+          retention-days: 7
+
+  decide:
+    name: Compare and act
+    needs: [graph, probe, baseline]
+    if: ${{ !cancelled() && needs.graph.result == 'success' && needs.baseline.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Starts the build and release workflows of this repository.
+      actions: write
+      # Opens the issue of a rebuild that waits for the owner.
+      issues: write
+    env:
+      # A pull request and a dry run only print the plan.
+      ACT: ${{ github.event_name != 'pull_request' && inputs.dry_run != true }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+
+      - name: Install PyYAML
+        run: python3 -m pip install --quiet pyyaml
+
+      - name: Download the versions and the baselines
+        uses: actions/download-artifact@v8
+        with:
+          path: results
+
+      - name: Write graph.yml as JSON
+        env:
+          GRAPH: ${{ needs.graph.outputs.graph }}
+        run: printf '%s\n' "$GRAPH" > graph.json
+
+      - name: Restore what the previous run saw
+        uses: actions/cache/restore@v5
+        with:
+          path: state.json
+          key: rebuild-watch-state-${{ github.run_id }}
+          restore-keys: rebuild-watch-state-
+
+      - name: Make the plan
+        run: |
+          set -euo pipefail
+          mkdir -p current
+          cp results/current-*/*.json current/ 2>/dev/null || true
+          args=()
+          for f in results/baselines/*.json; do
+              [[ "$f" == *.release.json ]] && continue
+              name="$(basename "$f" .json)"
+              args+=(--baseline "$name=$f")
+          done
+          python3 -I tools/rebuild-plan.py plan --graph graph.yml --current current --state state.json "${args[@]}" > plan.json
+          cat plan.json
+          jq '.state' plan.json > next-state.json
+          {
+              echo "## Rebuild watch"
+              echo ""
+              echo "| Package | Action | Channel | Trigger | Built against | Ships today |"
+              echo "| --- | --- | --- | --- | --- | --- |"
+              jq -r '.packages | to_entries[] | .key as $p | .value.action as $a
+                  | if (.value.moved | length) == 0 then "| \($p) | \($a) | | | | |"
+                    else .value.moved[] | "| \($p) | \($a) | \(.channel) | \(.trigger) | \(.built // "(none)") | \(.current) |" end' plan.json
+              echo ""
+              jq -r '.packages | to_entries[] | .key as $p | .value.notes[] | "- \($p): \(.)"' plan.json
+              jq -r 'if (.unreadable | length) > 0 then "- Not read: \(.unreadable | join(", "))" else empty end' plan.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep what this run saw
+        if: env.ACT == 'true'
+        run: mv next-state.json state.json
+
+      - name: Save what this run saw
+        if: env.ACT == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: state.json
+          key: rebuild-watch-state-${{ github.run_id }}
+
+      # A package with no release: build its recipes. Each build workflow
+      # starts once, whatever number of its packages moved.
+      - name: Build the packages that have no release
+        if: env.ACT == 'true' && !inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for workflow in $(jq -r --slurpfile plan plan.json '
+                  [.packages | to_entries[] | select($plan[0].packages[.key].action == "build") | .value.build.workflow]
+                  | unique[]' graph.json); do
+              echo "Starting $workflow"
+              gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+              echo "- Started $workflow, which builds and publishes nothing." >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      # A package with releases: build its latest release with nothing
+      # published, and open an issue for the owner. The open issue stops a
+      # later run from doing either again.
+      - name: Hold the rebuilds of released packages for the owner
+        if: env.ACT == 'true' && !inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for name in $(jq -r '.packages | to_entries[] | select(.value.action == "gate") | .key' plan.json); do
+              release="results/baselines/$name.release.json"
+              repo="$(jq -r .repo "$release")"
+              tag="$(jq -r .tag "$release")"
+              workflow="$(jq -r --arg n "$name" '.packages[$n].release.workflow' graph.json)"
+              title="Rebuild $repo $tag: KWin or Qt moved"
+              if [[ -n "$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq '.[].number')" ]]; then
+                  echo "::notice::An issue for the rebuild of $repo $tag is open. Nothing to do."
+                  continue
+              fi
+              {
+                  echo "The rebuild watch found that a dependency of $repo moved since $tag was built (run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+                  echo ""
+                  echo "| Channel | Trigger | Built against | Ships today |"
+                  echo "| --- | --- | --- | --- |"
+                  jq -r --arg n "$name" '.packages[$n].moved[] | "| \(.channel) | \(.trigger) | \(.built // "(none)") | \(.current) |"' plan.json
+                  echo ""
+                  echo "The watch started $workflow with \`build_only\` for $tag. That run builds every package and publishes nothing."
+                  echo ""
+                  echo "To publish the rebuild, the owner runs:"
+                  echo ""
+                  echo '```sh'
+                  echo "gh workflow run rebuild-watch.yml --repo $GITHUB_REPOSITORY -f publish=$name"
+                  echo '```'
+                  echo ""
+                  echo "Close this issue when the rebuild is published, or when it is not wanted. While it is open, the watch starts no other build of $tag."
+              } > issue.md
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file issue.md
+              gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f "tag=$tag" -f build_only=true
+              echo "- $repo $tag: opened an issue, and started $workflow with build_only." >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      # The owner's word: publish the rebuild of one package. The checks are
+      # those of the old PlasmaZones watch: no release run in progress, the
+      # latest release is still the one compared, and its baseline did not
+      # change during this run.
+      - name: Publish the rebuild that the owner asked for
+        if: env.ACT == 'true' && inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG_TOKEN: ${{ secrets.RELEASE_TAG_TOKEN }}
+          NAME: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$NAME" =~ ^[a-z0-9-]+$ ]] || [[ ! -f "results/baselines/$NAME.release.json" ]]; then
+              echo "::error::'$NAME' is no package of graph.yml with releases"
+              exit 1
+          fi
+          if [[ "$(jq -r --arg n "$NAME" '.packages[$n].action' plan.json)" != gate ]]; then
+              echo "::error::$NAME needs no rebuild: no dependency of it moved. Nothing is published."
+              exit 1
+          fi
+          release="results/baselines/$NAME.release.json"
+          repo="$(jq -r .repo "$release")"
+          tag="$(jq -r .tag "$release")"
+          sha="$(jq -r .sha "$release")"
+          immutable="$(jq -r .immutable "$release")"
+          asset="$(jq -r --arg n "$NAME" '.packages[$n].release.baseline' graph.json)"
+          workflow="$(jq -r --arg n "$NAME" '.packages[$n].release.workflow' graph.json)"
+          pkgrel="$(jq -r .pkgrel "results/baselines/$NAME.json")"
+          [[ "$pkgrel" =~ ^[1-9][0-9]*$ ]] || { echo "::error::the baseline of $tag records pkgrel '$pkgrel'"; exit 1; }
+          for status in queued in_progress waiting pending requested; do
+              if (( $(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --status "$status" --json databaseId --jq length) > 0 )); then
+                  echo "::error::A $workflow run is $status. Wait for it, then run this again."
+                  exit 1
+              fi
+          done
+          if [[ "$(gh api "repos/phosphor-works/$repo/releases/latest" --jq .tag_name)" != "$tag" ]]; then
+              echo "::error::$repo released another version during this run. Run this again."
+              exit 1
+          fi
+          mkdir -p latest
+          gh release download "$tag" --repo "phosphor-works/$repo" --pattern "$asset" --dir latest
+          if [[ "$(jq -r .pkgrel "latest/$asset")" != "$pkgrel" ]]; then
+              echo "::error::$tag was republished during this run. Run this again."
+              exit 1
+          fi
+          next=$((pkgrel + 1))
+          if [[ "$immutable" != true ]]; then
+              echo "Starting $workflow for $tag with pkgrel=$next"
+              gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f "tag=$tag" -f "pkgrel=$next"
+              exit 0
+          fi
+          version_tag="${tag%-r*}"
+          next_tag="$version_tag-r$next"
+          if gh api "repos/phosphor-works/$repo/git/ref/tags/$next_tag" >/dev/null 2>&1; then
+              if [[ "$(gh api "repos/phosphor-works/$repo/commits/$next_tag" --jq .sha)" != "$sha" ]]; then
+                  echo "::error::$next_tag exists at another commit than $tag ($sha). Resolve it by hand."
+                  exit 1
+              fi
+          else
+              [[ -n "${RELEASE_TAG_TOKEN:-}" ]] || { echo "::error::The RELEASE_TAG_TOKEN secret is not set."; exit 1; }
+              GH_TOKEN="$RELEASE_TAG_TOKEN" gh api -X POST "repos/phosphor-works/$repo/git/refs" \
+                  -f "ref=refs/tags/$next_tag" -f "sha=$sha" >/dev/null
+          fi
+          echo "Starting $workflow for $next_tag"
+          gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f "tag=$next_tag"
+
+      - name: Fail when a channel could not be read
+        run: |
+          unreadable="$(jq -r '.unreadable | join(", ")' plan.json)"
+          if [[ -n "$unreadable" ]]; then
+              echo "::error::Could not read the versions of: $unreadable. Those channels were not compared."
+              exit 1
+          fi

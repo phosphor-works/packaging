@@ -26,8 +26,8 @@ superbuild.
 
 ### State
 
-The recipes of PlasmaZones are in `plasmazones/`, and its release and KWin rebuild-watch workflows are in
-`.github/workflows/` (workspace#43). PlasmaZones' default branch holds no recipe and no release workflow, and its
+The recipes of PlasmaZones are in `plasmazones/`, and its release workflow is in `.github/workflows/`
+(workspace#43). The rebuild watch reads `graph.yml` (workspace#44). PlasmaZones' default branch holds no recipe and no release workflow, and its
 `release-dispatch.yml` sends each `v*` tag here. No release has been published from here yet: 3.5.5 and its
 revisions were published by the `release.yml` inside each 3.5.x tag.
 
@@ -55,8 +55,8 @@ consumer needs one.
    PlasmaZones in the same change (workspace#43). The recipes keep bundling the pinned library archives. The
    test: PlasmaZones 3.6.0 published entirely from this repository. The next PlasmaZones releases are 3.x. 4.0 is
    the release with the settings app changes.
-2. `graph.yml` names who depends on whom, and the watcher rebuilds the dependents of a KWin release and of each Qt
-   minor release (workspace#44). A library release reaches an app through a pin bump in the app.
+2. `graph.yml` names who depends on whom, and the rebuild watch rebuilds the dependents of a KWin release and of
+   each Qt minor release (workspace#44). A library release reaches an app through a pin bump in the app.
 3. The CI images with the system dependencies installed, for the apps' pull request CI (workspace#42).
 4. After step 1, the distribution packages move to the openSUSE Build Service, one format at a time (workspace#54):
    Fedora, openSUSE, Debian, Ubuntu and an Arch binary repository. OBS rebuilds a package when KWin or Qt changes
@@ -81,10 +81,13 @@ lambent/, afterglow/                  — the build-only recipes of Lambent and 
   smoke-test.sh                       — checks the installed package: libraries, run paths, the program starts
 .github/workflows/
   plasmazones-release.yml             — builds and publishes a PlasmaZones tag
-  plasmazones-rebuild-watch.yml       — rebuilds the latest release when a distribution moves KWin
+  rebuild-watch.yml                   — finds the packages whose KWin or Qt moved, and rebuilds them
   plasmazones-recipes.yml             — checks the recipes against PlasmaZones
   app-packages.yml                    — builds the packages of Lambent and Afterglow, and publishes nothing
   cache-cleanup.yml                   — deletes the compiler caches no release run restores
+graph.yml                             — the packages, the channels, and the KWin and Qt versions they depend on
+tools/rebuild-plan.py                 — the plan of the rebuild watch, from graph.yml, the probes and the baselines
+tools/test_rebuild_plan.py            — its tests
 ```
 
 The Nix recipe and modules of each app stay in the app, beside the flake that imports them. The COPR
@@ -96,7 +99,8 @@ package builds from a webhook on PlasmaZones: its `.copr/Makefile` takes `plasma
 | Trigger | What runs |
 | --- | --- |
 | `repository_dispatch` of type `plasmazones-release`, with `client_payload.tag` | The release of that tag. PlasmaZones' `release-dispatch.yml` sends it when a `v*` tag is pushed. |
-| `workflow_dispatch` with `tag` (and `pkgrel` for a mutable release) | The release of that tag, by hand or from the rebuild watch. |
+| `workflow_dispatch` with `tag` (and `pkgrel` for a mutable release) | The release of that tag, by hand or from the rebuild watch when the owner publishes a rebuild. |
+| `workflow_dispatch` with `tag` and `build_only` | Every package build of that tag. Nothing is published. The rebuild watch starts it when KWin or Qt moved. |
 | `workflow_dispatch` with `warm_cache`, and the nightly schedule | Every package build from PlasmaZones' default branch, to keep the compiler caches fresh. Nothing is published. |
 | `pull_request` that changes the workflow or `plasmazones/` | Every package build, the Nix build and the release job up to "Create Release", from the PlasmaZones branch of the same name when there is one and from the default branch otherwise. Nothing is published. |
 
@@ -104,6 +108,24 @@ Each job checks out PlasmaZones at the tag and copies `plasmazones/` of this rep
 so the recipes run with the same paths as in the source tree of the package. A tree that already has
 `packaging/rpm/plasmazones.spec` keeps its own recipes. A dispatch from a tag push for a
 revision tag (`v<version>-r<N>`) is a no-op: the rebuild watch cuts that tag and starts the run that ships it.
+
+The release job attaches `kwin-baseline.json` to each release: the KWin and the Qt version of each channel that the
+packages were built against. The rebuild watch reads it from the latest release.
+
+### The rebuild watch
+
+`graph.yml` names each package, the triggers that it depends on (KWin, Qt), and the channels (distributions) that the
+watch probes. A KWin version counts as moved on any change, because the KWin effect plugin holds the exact version. A
+Qt version counts as moved on a new minor version, because the apps and the libraries use Qt private APIs. A package
+that does not depend on a trigger is never rebuilt for it. A library is not a trigger: a library release reaches an
+app through a pin bump in the app. The `libraries` of each package must be the phosphor-works archives that its app
+pins, which the watch checks.
+
+| Run of `rebuild-watch.yml` | What it does |
+| --- | --- |
+| Schedule (every 6 hours), or `workflow_dispatch` with no input | For a package with releases (PlasmaZones) whose trigger moved: starts its release workflow with `build_only` for the latest release tag, and opens an issue in this repository that names what moved and the command that publishes the rebuild. While that issue is open, later runs do neither again. For a package with no release (Lambent, Afterglow) whose trigger moved since the previous run: starts `app-packages.yml`. Nothing is published. |
+| `pull_request` that changes the watch, `graph.yml` or `tools/rebuild-plan.py`, or `workflow_dispatch` with `dry_run` | Runs the tests of the plan, probes, compares and prints the plan. Starts nothing. |
+| `workflow_dispatch` with `publish` set to a package | The owner's word to publish the rebuild of that package, when it needs one. Cuts the revision tag `v<version>-r<N>` at the commit of the latest release (when the release is immutable) or raises `pkgrel`, and starts the release workflow for it. This publishes. Only the owner starts it. |
 
 ### Secrets
 
@@ -113,7 +135,7 @@ repositories, so each value is set once. GitHub never shows a value again: set o
 
 | Secret | Used by | Access |
 | --- | --- | --- |
-| `RELEASE_TAG_TOKEN` | packaging, PlasmaZones | Token with Contents and Workflows write on phosphor-works/PlasmaZones, and Contents write on phosphor-works/packaging. The release job makes the GitHub release with it, the rebuild watch cuts revision tags with it, and PlasmaZones' release dispatch starts the release with it. |
+| `RELEASE_TAG_TOKEN` | packaging, PlasmaZones | Token with Contents and Workflows write on phosphor-works/PlasmaZones, and Contents write on phosphor-works/packaging. The release job makes the GitHub release with it, the rebuild watch cuts revision tags with it when the owner publishes a rebuild, and PlasmaZones' release dispatch starts the release with it. |
 | `AUR_SSH_PRIVATE_KEY` | packaging | The private SSH key (not the `.pub` file) of the AUR account that maintains `plasmazones` and `plasmazones-bin`. |
 | `OBS_USERNAME`, `OBS_PASSWORD` | packaging | The build.opensuse.org account of `home:fuddlesworth`. |
 
@@ -139,10 +161,12 @@ container and runs `smoke-test.sh` of the app, and it builds the Nix package of 
 of the app. It runs on a pull request or a push that changes these recipes or the workflow, and every week, because
 the apps move their pins on their default branch. It publishes nothing: each package is a workflow artifact.
 
-Do not run `plasmazones-release.yml` or `plasmazones-rebuild-watch.yml` to test a change: both publish. A pull
-request that changes the release workflow or a recipe builds every package and publishes nothing. Open it with the
-same branch name as a PlasmaZones branch to build that branch. Use `dry_run` of the rebuild watch to see what it
-would do.
+Do not run `plasmazones-release.yml` without `build_only` or `warm_cache` to test a change, and do not run
+`rebuild-watch.yml` with `publish`: both publish. A pull request that changes the release workflow or a recipe
+builds every package and publishes nothing. Open it with the same branch name as a PlasmaZones branch to build that
+branch. A pull request that changes the rebuild watch runs it with nothing started. Use `dry_run` of the rebuild
+watch to see what it would do. Run the tests of the plan with `python3 -I tools/test_rebuild_plan.py` (they need
+PyYAML).
 
 ## Rules
 

@@ -48,6 +48,10 @@ on:
         description: 'Build every package to warm the compiler caches, and publish nothing. Ignores tag and pkgrel.'
         type: boolean
         default: false
+      build_only:
+        description: 'Build every package of tag, and publish nothing. rebuild-watch.yml uses it to check a rebuild before the owner publishes one.'
+        type: boolean
+        default: false
 
 # The Actions token stays read-only in every job. The release job writes to
 # PlasmaZones with RELEASE_TAG_TOKEN, and publish-aur and publish-obs
@@ -66,7 +70,7 @@ permissions:
 # A cache-warming run has no tag, so it gets a group of its own rather than
 # sharing one with a release.
 concurrency:
-  group: plasmazones-release-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || (github.event_name == 'schedule' || github.event.inputs.warm_cache == 'true') && 'cache-warm' || github.event.inputs.tag || github.event.client_payload.tag || github.ref_name }}
+  group: plasmazones-release-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || (github.event_name == 'schedule' || github.event.inputs.warm_cache == 'true') && 'cache-warm' || github.event.inputs.build_only == 'true' && format('build-only-{0}', github.event.inputs.tag) || github.event.inputs.tag || github.event.client_payload.tag || github.ref_name }}
   # Only a new push to the same pull request cancels a run. A release run is
   # never cancelled.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -75,10 +79,10 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   # Refuse dispatches from the tag push for revision tags
   # ═══════════════════════════════════════════════════════════════════════════
-  # A v<version>-r<N> tag is cut by plasmazones-rebuild-watch.yml with
-  # RELEASE_TAG_TOKEN, and a tag that a token creates fires the tag-push
-  # path of PlasmaZones (release-dispatch.yml), which sends a
-  # repository_dispatch here. The watch dispatches this workflow for the tag
+  # A v<version>-r<N> tag is cut by rebuild-watch.yml with RELEASE_TAG_TOKEN,
+  # when the owner publishes a rebuild there, and a tag that a token creates
+  # fires the tag-push path of PlasmaZones (release-dispatch.yml), which sends
+  # a repository_dispatch here. The watch dispatches this workflow for the tag
   # right after it cuts it, and that dispatch is the run that ships. So a
   # repository_dispatch for a revision tag is a no-op here. Every job hangs off
   # `version`, so gating it gates the whole workflow. Expressions have no regex,
@@ -94,14 +98,15 @@ jobs:
         id: gate
         env:
           WARM_INPUT: ${{ github.event.inputs.warm_cache }}
+          BUILD_ONLY: ${{ github.event.inputs.build_only }}
           PAYLOAD_TAG: ${{ github.event.client_payload.tag }}
         run: |
           set -euo pipefail
           # A cache-warming run (the nightly schedule, or a dispatch with
-          # warm_cache) and a pull request run build every package and must
-          # never publish one. Every job that releases or uploads checks the
-          # version job's `warm`.
-          if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "pull_request" || "${WARM_INPUT:-}" == "true" ]]; then
+          # warm_cache), a build-only run (a dispatch with build_only) and a
+          # pull request run build every package and must never publish one.
+          # Every job that releases or uploads checks the version job's `warm`.
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "pull_request" || "${WARM_INPUT:-}" == "true" || "${BUILD_ONLY:-}" == "true" ]]; then
               echo "build=true" >> "$GITHUB_OUTPUT"
               echo "warm=true" >> "$GITHUB_OUTPUT"
               exit 0
@@ -138,10 +143,20 @@ jobs:
         if: needs.gate.outputs.warm == 'true'
         env:
           HEAD_REF: ${{ github.head_ref }}
+          BUILD_ONLY: ${{ github.event.inputs.build_only }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
           set -euo pipefail
           ref=""
-          if [[ "$GITHUB_EVENT_NAME" == "pull_request" && -n "${HEAD_REF:-}" ]] &&
+          # A build-only run builds the tag that it names, under the version
+          # of the newest dated entry of CHANGELOG.md at that tag.
+          if [[ "${BUILD_ONLY:-}" == "true" ]]; then
+              if [[ ! "${INPUT_TAG:-}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.?[0-9]+)?)?(-r[2-9][0-9]*)?$ ]]; then
+                  echo "Error: build_only needs a tag v<major>.<minor>.<patch>[...], not '${INPUT_TAG:-}'" >&2
+                  exit 1
+              fi
+              ref="refs/tags/$INPUT_TAG"
+          elif [[ "$GITHUB_EVENT_NAME" == "pull_request" && -n "${HEAD_REF:-}" ]] &&
               git ls-remote --exit-code --heads https://github.com/phosphor-works/PlasmaZones "refs/heads/$HEAD_REF" >/dev/null; then
               ref="$HEAD_REF"
           fi
@@ -221,9 +236,9 @@ jobs:
           # original tag's release can never take new assets and the tag
           # itself can never be reused. The revision tag points at the same
           # commit, gets its own release, and the packages inside carry
-          # <version>-<N>, so apt/dnf/zypper/pacman see an upgrade. The
-          # plasmazones-rebuild-watch workflow cuts these on its own when a
-          # distro moves KWin.
+          # <version>-<N>, so apt/dnf/zypper/pacman see an upgrade.
+          # rebuild-watch.yml cuts these when a distro moves KWin or Qt and
+          # the owner publishes the rebuild.
           if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.?[0-9]+)?)?(-r[2-9][0-9]*)?$ ]]; then
               echo "Error: tag '$RELEASE_TAG' is not v<major>.<minor>.<patch>[-alpha|beta|rc[.N|N]][-r<N>]" >&2
               exit 1
@@ -309,7 +324,7 @@ jobs:
                   echo ""
                   echo "Republish under a revision tag instead: tag the same commit as"
                   echo "v$VERSION as v$VERSION-r$PKGREL and dispatch this workflow with that"
-                  echo "tag. The plasmazones-rebuild-watch workflow does exactly that on its own."
+                  echo "tag. rebuild-watch.yml does that when the owner runs it with publish."
               } >&2
               exit 1
           fi
@@ -585,12 +600,13 @@ jobs:
           path: /var/cache/plasmazones-ccache
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-      # KWin baseline for the plasmazones-rebuild-watch workflow: the upstream KWin
-      # version this .deb was compiled against. The effect plugin's IID embeds
-      # it, so the package is inert the moment the distro ships a different
-      # one. Only the published suite is recorded — see plasmazones-rebuild-watch.yml
-      # for the channel list, which must match the names used here.
-      - name: Record KWin build baseline
+      # The build baseline for rebuild-watch.yml: the upstream KWin version
+      # this .deb was compiled against, and the Qt version. The effect
+      # plugin's IID embeds the KWin version, so the package is inert the
+      # moment the distro ships a different one. The apps use Qt private APIs,
+      # so a new Qt minor version needs a rebuild too. Only the published
+      # suite is recorded. The channel names are those of graph.yml.
+      - name: Record the build baseline
         if: matrix.suite == 'unstable'
         shell: bash
         run: |
@@ -598,12 +614,16 @@ jobs:
           mkdir -p baseline
           dpkg-query -W -f='${source:Upstream-Version}\n' kwin-dev \
             | tee baseline/debian-unstable
-      - name: Upload KWin build baseline
+          dpkg-query -W -f='${source:Upstream-Version}\n' qt6-base-dev | sed -E 's/[+~].*$//' \
+            | tee baseline/debian-unstable.qt
+      - name: Upload the build baseline
         if: matrix.suite == 'unstable' && (needs.version.outputs.warm != 'true' || github.event_name == 'pull_request')
         uses: actions/upload-artifact@v7
         with:
           name: kwin-baseline-debian-unstable
-          path: baseline/debian-unstable
+          path: |
+            baseline/debian-unstable
+            baseline/debian-unstable.qt
           retention-days: 30
 
       # Only unstable's build is published. Both suites produce a .deb with the
@@ -847,19 +867,22 @@ jobs:
           path: dist/*.rpm
           retention-days: 30
 
-      # KWin baseline for plasmazones-rebuild-watch.yml — see the Debian job.
-      - name: Record KWin build baseline
+      # The build baseline for rebuild-watch.yml: see the Debian job.
+      - name: Record the build baseline
         if: matrix.arch == 'x86_64'
         run: |
           set -euo pipefail
           mkdir -p baseline
           rpm -q --qf '%{VERSION}\n' kwin-devel | tee baseline/fedora-${{ matrix.fedora }}
-      - name: Upload KWin build baseline
+          rpm -q --qf '%{VERSION}\n' --whatprovides 'cmake(Qt6Core)' | head -n 1 | tee baseline/fedora-${{ matrix.fedora }}.qt
+      - name: Upload the build baseline
         if: matrix.arch == 'x86_64' && (needs.version.outputs.warm != 'true' || github.event_name == 'pull_request')
         uses: actions/upload-artifact@v7
         with:
           name: kwin-baseline-fedora-${{ matrix.fedora }}
-          path: baseline/fedora-${{ matrix.fedora }}
+          path: |
+            baseline/fedora-${{ matrix.fedora }}
+            baseline/fedora-${{ matrix.fedora }}.qt
           retention-days: 30
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -1113,18 +1136,21 @@ jobs:
           path: dist/*.rpm
           retention-days: 30
 
-      # KWin baseline for plasmazones-rebuild-watch.yml — see the Debian job.
-      - name: Record KWin build baseline
+      # The build baseline for rebuild-watch.yml: see the Debian job.
+      - name: Record the build baseline
         run: |
           set -euo pipefail
           mkdir -p baseline
           rpm -q --qf '%{VERSION}\n' kwin6-devel | tee baseline/opensuse-tumbleweed
-      - name: Upload KWin build baseline
+          rpm -q --qf '%{VERSION}\n' --whatprovides 'cmake(Qt6Core)' | head -n 1 | tee baseline/opensuse-tumbleweed.qt
+      - name: Upload the build baseline
         if: needs.version.outputs.warm != 'true' || github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: kwin-baseline-opensuse-tumbleweed
-          path: baseline/opensuse-tumbleweed
+          path: |
+            baseline/opensuse-tumbleweed
+            baseline/opensuse-tumbleweed.qt
           retention-days: 30
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -1560,22 +1586,25 @@ jobs:
           path: dist/*.pkg.tar.zst
           retention-days: 30
 
-      # KWin baseline for plasmazones-rebuild-watch.yml — see the Debian job. The
+      # The build baseline for rebuild-watch.yml: see the Debian job. The
       # generic tarball is built on the same image with the same package set,
       # so this one entry covers the Arch package, the tarball and the AUR
       # plasmazones-bin package that wraps it. Epoch and pkgrel are stripped:
       # the IID tracks the upstream version only.
-      - name: Record KWin build baseline
+      - name: Record the build baseline
         run: |
           set -euo pipefail
           mkdir -p baseline
           pacman -Q kwin | awk '{print $2}' | sed -E 's/^[0-9]+://; s/-.*$//' | tee baseline/arch
-      - name: Upload KWin build baseline
+          pacman -Q qt6-base | awk '{print $2}' | sed -E 's/^[0-9]+://; s/-.*$//' | tee baseline/arch.qt
+      - name: Upload the build baseline
         if: needs.version.outputs.warm != 'true' || github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: kwin-baseline-arch
-          path: baseline/arch
+          path: |
+            baseline/arch
+            baseline/arch.qt
           retention-days: 30
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -1689,17 +1718,18 @@ jobs:
       - name: List artifacts
         run: find artifacts -type f
 
-      # Merge the per-channel KWin baselines into one release asset. The
-      # plasmazones-rebuild-watch workflow reads this back from the latest release,
-      # probes each channel's current KWin, and dispatches a rebuild as
-      # package revision pkgrel + 1 (under a v<version>-r<N> tag when the
-      # release is immutable) when any of them has moved. pkgrel is recorded
-      # so the watcher knows what to bump from. Every channel must be present: a missing one
-      # would silently drop that distro from the watch. And every baseline a
-      # build job uploaded must be in the list: a channel that is probed but
-      # never recorded reads as moved on every run, so the watcher would
-      # rebuild it every six hours without ever settling.
-      - name: Assemble KWin baseline manifest
+      # Merge the per-channel baselines into one release asset,
+      # {"version", "pkgrel", "kwin": {channel: version}, "qt": {...}}.
+      # rebuild-watch.yml reads this back from the latest release, probes the
+      # KWin and Qt versions that each channel ships, and holds a rebuild for
+      # the owner when one has moved. The owner's publish of it is package
+      # revision pkgrel + 1 (under a v<version>-r<N> tag when the release is
+      # immutable), so pkgrel is recorded. Every channel must be present: a
+      # missing one would silently drop that distro from the watch. And every
+      # baseline a build job uploaded must be in the list: a channel that is
+      # probed but never recorded reads as moved on every run. The channels
+      # are those of graph.yml.
+      - name: Assemble the baseline manifest
         env:
           VERSION: ${{ needs.version.outputs.version }}
           PKGREL: ${{ needs.version.outputs.pkgrel }}
@@ -1715,27 +1745,31 @@ jobs:
                   [[ "$channel" == "$found" ]] && known=true
               done
               if [[ "$known" != true ]]; then
-                  echo "Error: a build job recorded a KWin baseline for '$found', which this step does not merge. Add it to CHANNELS here and to the probe matrix in plasmazones-rebuild-watch.yml." >&2
+                  echo "Error: a build job recorded a baseline for '$found', which this step does not merge. Add it to CHANNELS here and to the channels of graph.yml." >&2
                   exit 1
               fi
           done
           for channel in "${CHANNELS[@]}"; do
-              f="artifacts/kwin-baseline-$channel/$channel"
-              if [[ ! -s "$f" ]]; then
-                  echo "Error: no KWin baseline recorded for channel '$channel'" >&2
-                  exit 1
-              fi
-              v="$(tr -d '[:space:]' <"$f")"
-              if [[ ! "$v" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
-                  echo "Error: KWin baseline for '$channel' is '$v', not a dotted version" >&2
-                  exit 1
-              fi
-              printf '%s\t%s\n' "$channel" "$v"
+              for trigger in kwin qt; do
+                  f="artifacts/kwin-baseline-$channel/$channel"
+                  [[ "$trigger" == qt ]] && f+=".qt"
+                  if [[ ! -s "$f" ]]; then
+                      echo "Error: no $trigger baseline recorded for channel '$channel'" >&2
+                      exit 1
+                  fi
+                  v="$(tr -d '[:space:]' <"$f")"
+                  if [[ ! "$v" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+                      echo "Error: $trigger baseline for '$channel' is '$v', not a dotted version" >&2
+                      exit 1
+                  fi
+                  printf '%s\t%s\t%s\n' "$trigger" "$channel" "$v"
+              done
           done > baseline.tsv
           jq -Rn --arg version "$VERSION" --argjson pkgrel "$PKGREL" '
-              [inputs | split("\t") | {key: .[0], value: .[1]}]
-              | from_entries
-              | {version: $version, pkgrel: $pkgrel, kwin: .}
+              [inputs | split("\t")]
+              | {version: $version, pkgrel: $pkgrel,
+                 kwin: (map(select(.[0] == "kwin") | {key: .[1], value: .[2]}) | from_entries),
+                 qt: (map(select(.[0] == "qt") | {key: .[1], value: .[2]}) | from_entries)}
           ' baseline.tsv > artifacts/kwin-baseline.json
           cat artifacts/kwin-baseline.json
 
