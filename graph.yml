@@ -20,10 +20,11 @@
 #   list here says which recipes a pin bump changes. tools/rebuild-plan.py
 #   checks it against the pins of each app (--check-libraries).
 #
-# A package with "release" has published releases. The watch never publishes
-# one of its rebuilds by itself: it builds the latest release with nothing
-# published, and opens an issue. A package without "release" has no release,
-# and the watch only starts the build of its recipes ("build").
+# A package with "release" has published releases. When a trigger of it moves,
+# the watch publishes its latest version again as the next package revision
+# ("rebuild"): the same version, so it needs no word from the owner. A new
+# version is never released here. A package without "release" has no
+# release, and the watch only starts the build of its recipes ("build").
 
 channels:
   arch:
