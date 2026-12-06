@@ -140,8 +140,8 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
-          ref=""
-          if [[ "$GITHUB_EVENT_NAME" == "pull_request" && -n "${HEAD_REF:-}" ]] &&
+          ref="v3.5.5-r4"
+          if false && [[ "$GITHUB_EVENT_NAME" == "pull_request" && -n "${HEAD_REF:-}" ]] &&
               git ls-remote --exit-code --heads https://github.com/phosphor-works/PlasmaZones "refs/heads/$HEAD_REF" >/dev/null; then
               ref="$HEAD_REF"
           fi
