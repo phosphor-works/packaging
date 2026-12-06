@@ -40,10 +40,16 @@ recipes that a tag carries, and the recipes of this repository only for a tag th
 
 ### The plan
 
-Each app ships a private copy of the shared phosphor libraries that it uses, built from the commits that it pins, in
-`<libdir>/phosphor-works/<app>`. The libraries are 0.x with an unstable ABI and use Qt private APIs, so a separate
-library package would only add a rebuild of every app on most library releases. Each library repo still has its own
-semver tags (workspace#40). Library packages come when a library reaches 1.0 or an outside consumer needs one.
+Each app ships private shared copies of the phosphor libraries that it uses, built from the commits that it pins, in
+`<libdir>/phosphor-works/<app>`, with the layer-shell plugin below them and no headers or CMake files. The programs and
+plugins of the app find them through `$ORIGIN` run paths, so nothing goes into the linker cache. The library
+repositories give this install mode: the app sets `PHOSPHOR_EMBED_APP` to its name before it adds a library tree. The
+libraries do not link statically, because a QML module, a Qt plugin or a module that the app loads would then hold a
+second copy of a library. The Nix package of each app is the exception: it builds the pinned phosphor-libs as a
+derivation of its own and links it with `PHOSPHOR_LIBS_INSTALLED`. The libraries are 0.x with an unstable ABI and use Qt
+private APIs, so a separate library package would only add a rebuild of every app on most library releases. Each library
+repo still has its own semver tags (workspace#40). Library packages come when a library reaches 1.0 or an outside
+consumer needs one.
 
 1. Move PlasmaZones' release and rebuild-watch workflows and its release recipes here, and delete them from
    PlasmaZones in the same change (workspace#43). The recipes keep bundling the pinned library archives. The
