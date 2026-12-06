@@ -10,13 +10,15 @@
 # that moved. It never touches a package that does not depend on that
 # trigger.
 #
-# Nothing is published without the owner's word:
+# A rebuild of a released version is published without a word from the
+# owner: it is the same version, rebuilt as a new package revision. A new
+# version (a new vX.Y.Z) is never released here: only the owner tags one.
 #
 # | Run | What it does |
 # | --- | --- |
-# | Schedule (every 6 hours), or workflow_dispatch with no input | A package with releases (PlasmaZones): starts its release workflow with build_only for its latest release tag, which builds every package of that tag and publishes nothing, and opens an issue in this repository that says what moved and how to publish the rebuild. When that issue is open, a later run does neither again. A package with no release (Lambent, Afterglow): starts the workflow that builds its recipes (app-packages.yml), which publishes nothing. |
-# | workflow_dispatch with dry_run, and a pull request that changes the watch | Probes, compares and prints the plan. Starts nothing, opens nothing. |
-# | workflow_dispatch with publish set to a package | The owner's word to publish the rebuild of that package. Only when that package needs a rebuild: cuts the revision tag v<version>-r<N> at the commit of the latest release (when the release is immutable) or raises pkgrel, and starts the release workflow for it, which publishes. Only the owner starts this. |
+# | Schedule (every 6 hours), or workflow_dispatch with no input | A package with releases (PlasmaZones) whose trigger moved: cuts the revision tag v<version>-r<N> at the commit of its latest release (when that release is immutable) or raises pkgrel, and starts its release workflow for it, which publishes the rebuild. A package with no release (Lambent, Afterglow) whose trigger moved since the previous run: starts the workflow that builds its recipes (app-packages.yml), which publishes nothing. |
+# | workflow_dispatch with dry_run, and a pull request that changes the watch | Probes, compares and prints the plan. Starts nothing. |
+# | workflow_dispatch with publish set to a package | The same rebuild for that one package, by hand, when it needs one. |
 #
 # The baseline of a package with releases is an asset of its latest release
 # (kwin-baseline.json): the KWin and Qt versions per channel that the release
@@ -42,7 +44,7 @@ on:
         type: boolean
         default: false
       publish:
-        description: 'The owner publishes the rebuild of this package (a package of graph.yml with releases). Empty: publish nothing.'
+        description: 'Rebuild only this package (a package of graph.yml with releases), when a trigger of it moved. Empty: every package that needs a rebuild.'
         type: string
         default: ''
 
@@ -197,8 +199,6 @@ jobs:
       contents: read
       # Starts the build and release workflows of this repository.
       actions: write
-      # Opens the issue of a rebuild that waits for the owner.
-      issues: write
     env:
       # A pull request and a dry run only print the plan.
       ACT: ${{ github.event_name != 'pull_request' && inputs.dry_run != true }}
@@ -283,112 +283,102 @@ jobs:
               echo "- Started $workflow, which builds and publishes nothing." >> "$GITHUB_STEP_SUMMARY"
           done
 
-      # A package with releases: build its latest release with nothing
-      # published, and open an issue for the owner. The open issue stops a
-      # later run from doing either again.
-      - name: Hold the rebuilds of released packages for the owner
-        if: env.ACT == 'true' && !inputs.publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          for name in $(jq -r '.packages | to_entries[] | select(.value.action == "gate") | .key' plan.json); do
-              release="results/baselines/$name.release.json"
-              repo="$(jq -r .repo "$release")"
-              tag="$(jq -r .tag "$release")"
-              workflow="$(jq -r --arg n "$name" '.packages[$n].release.workflow' graph.json)"
-              title="Rebuild $repo $tag: KWin or Qt moved"
-              if [[ -n "$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq '.[].number')" ]]; then
-                  echo "::notice::An issue for the rebuild of $repo $tag is open. Nothing to do."
-                  continue
-              fi
-              {
-                  echo "The rebuild watch found that a dependency of $repo moved since $tag was built (run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
-                  echo ""
-                  echo "| Channel | Trigger | Built against | Ships today |"
-                  echo "| --- | --- | --- | --- |"
-                  jq -r --arg n "$name" '.packages[$n].moved[] | "| \(.channel) | \(.trigger) | \(.built // "(none)") | \(.current) |"' plan.json
-                  echo ""
-                  echo "The watch started $workflow with \`build_only\` for $tag. That run builds every package and publishes nothing."
-                  echo ""
-                  echo "To publish the rebuild, the owner runs:"
-                  echo ""
-                  echo '```sh'
-                  echo "gh workflow run rebuild-watch.yml --repo $GITHUB_REPOSITORY -f publish=$name"
-                  echo '```'
-                  echo ""
-                  echo "Close this issue when the rebuild is published, or when it is not wanted. While it is open, the watch starts no other build of $tag."
-              } > issue.md
-              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file issue.md
-              gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f "tag=$tag" -f build_only=true
-              echo "- $repo $tag: opened an issue, and started $workflow with build_only." >> "$GITHUB_STEP_SUMMARY"
-          done
-
-      # The owner's word: publish the rebuild of one package. The checks are
-      # those of the old PlasmaZones watch: no release run in progress, the
-      # latest release is still the one compared, and its baseline did not
-      # change during this run.
-      - name: Publish the rebuild that the owner asked for
-        if: env.ACT == 'true' && inputs.publish
+      # A package with releases whose trigger moved: publish its latest
+      # version again as the next package revision. The checks are those of
+      # the old PlasmaZones watch: no release run in progress, the latest
+      # release is still the one compared, and its baseline did not change
+      # during this run. A scheduled run skips a package that fails a check
+      # and tries again on the next schedule. A run with publish fails.
+      - name: Publish the revision rebuilds
+        if: env.ACT == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG_TOKEN: ${{ secrets.RELEASE_TAG_TOKEN }}
-          NAME: ${{ inputs.publish }}
+          ONLY: ${{ inputs.publish }}
         run: |
           set -euo pipefail
-          if [[ ! "$NAME" =~ ^[a-z0-9-]+$ ]] || [[ ! -f "results/baselines/$NAME.release.json" ]]; then
-              echo "::error::'$NAME' is no package of graph.yml with releases"
-              exit 1
-          fi
-          if [[ "$(jq -r --arg n "$NAME" '.packages[$n].action' plan.json)" != gate ]]; then
-              echo "::error::$NAME needs no rebuild: no dependency of it moved. Nothing is published."
-              exit 1
-          fi
-          release="results/baselines/$NAME.release.json"
-          repo="$(jq -r .repo "$release")"
-          tag="$(jq -r .tag "$release")"
-          sha="$(jq -r .sha "$release")"
-          immutable="$(jq -r .immutable "$release")"
-          asset="$(jq -r --arg n "$NAME" '.packages[$n].release.baseline' graph.json)"
-          workflow="$(jq -r --arg n "$NAME" '.packages[$n].release.workflow' graph.json)"
-          pkgrel="$(jq -r .pkgrel "results/baselines/$NAME.json")"
-          [[ "$pkgrel" =~ ^[1-9][0-9]*$ ]] || { echo "::error::the baseline of $tag records pkgrel '$pkgrel'"; exit 1; }
-          for status in queued in_progress waiting pending requested; do
-              if (( $(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --status "$status" --json databaseId --jq length) > 0 )); then
-                  echo "::error::A $workflow run is $status. Wait for it, then run this again."
+          if [[ -n "${ONLY:-}" ]]; then
+              if [[ ! "$ONLY" =~ ^[a-z0-9-]+$ ]] || [[ ! -f "results/baselines/$ONLY.release.json" ]]; then
+                  echo "::error::'$ONLY' is no package of graph.yml with releases"
                   exit 1
               fi
-          done
-          if [[ "$(gh api "repos/phosphor-works/$repo/releases/latest" --jq .tag_name)" != "$tag" ]]; then
-              echo "::error::$repo released another version during this run. Run this again."
-              exit 1
-          fi
-          mkdir -p latest
-          gh release download "$tag" --repo "phosphor-works/$repo" --pattern "$asset" --dir latest
-          if [[ "$(jq -r .pkgrel "latest/$asset")" != "$pkgrel" ]]; then
-              echo "::error::$tag was republished during this run. Run this again."
-              exit 1
-          fi
-          next=$((pkgrel + 1))
-          if [[ "$immutable" != true ]]; then
-              echo "Starting $workflow for $tag with pkgrel=$next"
-              gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f "tag=$tag" -f "pkgrel=$next"
-              exit 0
-          fi
-          version_tag="${tag%-r*}"
-          next_tag="$version_tag-r$next"
-          if gh api "repos/phosphor-works/$repo/git/ref/tags/$next_tag" >/dev/null 2>&1; then
-              if [[ "$(gh api "repos/phosphor-works/$repo/commits/$next_tag" --jq .sha)" != "$sha" ]]; then
-                  echo "::error::$next_tag exists at another commit than $tag ($sha). Resolve it by hand."
+              if [[ "$(jq -r --arg n "$ONLY" '.packages[$n].action' plan.json)" != rebuild ]]; then
+                  echo "::error::$ONLY needs no rebuild: no trigger of it moved. Nothing is published."
                   exit 1
               fi
+              names="$ONLY"
           else
-              [[ -n "${RELEASE_TAG_TOKEN:-}" ]] || { echo "::error::The RELEASE_TAG_TOKEN secret is not set."; exit 1; }
-              GH_TOKEN="$RELEASE_TAG_TOKEN" gh api -X POST "repos/phosphor-works/$repo/git/refs" \
-                  -f "ref=refs/tags/$next_tag" -f "sha=$sha" >/dev/null
+              names="$(jq -r '.packages | to_entries[] | select(.value.action == "rebuild") | .key' plan.json)"
           fi
-          echo "Starting $workflow for $next_tag"
-          gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f "tag=$next_tag"
+          # skip MESSAGE: a scheduled run goes on with the next package, a run
+          # for one package fails.
+          skip() {
+              if [[ -n "${ONLY:-}" ]]; then
+                  echo "::error::$1"
+                  exit 1
+              fi
+              echo "::notice::$1 Checked again on the next schedule."
+              echo "- $1" >> "$GITHUB_STEP_SUMMARY"
+          }
+          for name in $names; do
+              release="results/baselines/$name.release.json"
+              repo="$(jq -r .repo "$release")"
+              tag="$(jq -r .tag "$release")"
+              sha="$(jq -r .sha "$release")"
+              immutable="$(jq -r .immutable "$release")"
+              asset="$(jq -r --arg n "$name" '.packages[$n].release.baseline' graph.json)"
+              workflow="$(jq -r --arg n "$name" '.packages[$n].release.workflow' graph.json)"
+              moved="$(jq -r --arg n "$name" '[.packages[$n].moved[] | "\(.trigger) on \(.channel)"] | join(", ")' plan.json)"
+              pkgrel="$(jq -r .pkgrel "results/baselines/$name.json")"
+              if [[ ! "$pkgrel" =~ ^[1-9][0-9]*$ ]]; then
+                  skip "$repo $tag: its baseline records pkgrel '$pkgrel'."
+                  continue
+              fi
+              running=false
+              for status in queued in_progress waiting pending requested; do
+                  if (( $(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --status "$status" --json databaseId --jq length) > 0 )); then
+                      running=true
+                  fi
+              done
+              if [[ "$running" == true ]]; then
+                  skip "$repo $tag: a $workflow run is in progress, so no rebuild was started."
+                  continue
+              fi
+              if [[ "$(gh api "repos/phosphor-works/$repo/releases/latest" --jq .tag_name)" != "$tag" ]]; then
+                  skip "$repo $tag: another release came out during this run."
+                  continue
+              fi
+              rm -rf latest
+              mkdir -p latest
+              if ! gh release download "$tag" --repo "phosphor-works/$repo" --pattern "$asset" --dir latest 2>/dev/null \
+                  || [[ "$(jq -r .pkgrel "latest/$asset")" != "$pkgrel" ]]; then
+                  skip "$repo $tag: it was republished during this run."
+                  continue
+              fi
+              next=$((pkgrel + 1))
+              if [[ "$immutable" != true ]]; then
+                  echo "Starting $workflow for $tag with pkgrel=$next ($moved moved)"
+                  gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f "tag=$tag" -f "pkgrel=$next"
+                  echo "- $repo $tag: started $workflow as package revision $next ($moved moved)." >> "$GITHUB_STEP_SUMMARY"
+                  continue
+              fi
+              version_tag="${tag%-r*}"
+              next_tag="$version_tag-r$next"
+              if gh api "repos/phosphor-works/$repo/git/ref/tags/$next_tag" >/dev/null 2>&1; then
+                  if [[ "$(gh api "repos/phosphor-works/$repo/commits/$next_tag" --jq .sha)" != "$sha" ]]; then
+                      echo "::error::$next_tag exists at another commit than $tag ($sha). Resolve it by hand."
+                      exit 1
+                  fi
+              else
+                  [[ -n "${RELEASE_TAG_TOKEN:-}" ]] || { echo "::error::The RELEASE_TAG_TOKEN secret is not set."; exit 1; }
+                  echo "Tagging $sha as $next_tag in phosphor-works/$repo"
+                  GH_TOKEN="$RELEASE_TAG_TOKEN" gh api -X POST "repos/phosphor-works/$repo/git/refs" \
+                      -f "ref=refs/tags/$next_tag" -f "sha=$sha" >/dev/null
+              fi
+              echo "Starting $workflow for $next_tag ($moved moved)"
+              gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f "tag=$next_tag"
+              echo "- $repo: cut $next_tag at $sha and started $workflow for it ($moved moved)." >> "$GITHUB_STEP_SUMMARY"
+          done
 
       - name: Fail when a channel could not be read
         run: |

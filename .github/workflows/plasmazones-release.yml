@@ -49,7 +49,7 @@ on:
         type: boolean
         default: false
       build_only:
-        description: 'Build every package of tag, and publish nothing. rebuild-watch.yml uses it to check a rebuild before the owner publishes one.'
+        description: 'Build every package of tag, and publish nothing. Use it to check that a tag still builds.'
         type: boolean
         default: false
 
@@ -80,7 +80,7 @@ jobs:
   # Refuse dispatches from the tag push for revision tags
   # ═══════════════════════════════════════════════════════════════════════════
   # A v<version>-r<N> tag is cut by rebuild-watch.yml with RELEASE_TAG_TOKEN,
-  # when the owner publishes a rebuild there, and a tag that a token creates
+  # when KWin or Qt moved under the latest release, and a tag that a token creates
   # fires the tag-push path of PlasmaZones (release-dispatch.yml), which sends
   # a repository_dispatch here. The watch dispatches this workflow for the tag
   # right after it cuts it, and that dispatch is the run that ships. So a
@@ -237,8 +237,8 @@ jobs:
           # itself can never be reused. The revision tag points at the same
           # commit, gets its own release, and the packages inside carry
           # <version>-<N>, so apt/dnf/zypper/pacman see an upgrade.
-          # rebuild-watch.yml cuts these when a distro moves KWin or Qt and
-          # the owner publishes the rebuild.
+          # rebuild-watch.yml cuts these on its own when a distro moves KWin
+          # or Qt.
           if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.?[0-9]+)?)?(-r[2-9][0-9]*)?$ ]]; then
               echo "Error: tag '$RELEASE_TAG' is not v<major>.<minor>.<patch>[-alpha|beta|rc[.N|N]][-r<N>]" >&2
               exit 1
@@ -324,7 +324,7 @@ jobs:
                   echo ""
                   echo "Republish under a revision tag instead: tag the same commit as"
                   echo "v$VERSION as v$VERSION-r$PKGREL and dispatch this workflow with that"
-                  echo "tag. rebuild-watch.yml does that when the owner runs it with publish."
+                  echo "tag. rebuild-watch.yml does that on its own."
               } >&2
               exit 1
           fi
@@ -1721,9 +1721,8 @@ jobs:
       # Merge the per-channel baselines into one release asset,
       # {"version", "pkgrel", "kwin": {channel: version}, "qt": {...}}.
       # rebuild-watch.yml reads this back from the latest release, probes the
-      # KWin and Qt versions that each channel ships, and holds a rebuild for
-      # the owner when one has moved. The owner's publish of it is package
-      # revision pkgrel + 1 (under a v<version>-r<N> tag when the release is
+      # KWin and Qt versions that each channel ships, and publishes a rebuild
+      # when one has moved. The rebuild is package revision pkgrel + 1 (under a v<version>-r<N> tag when the release is
       # immutable), so pkgrel is recorded. Every channel must be present: a
       # missing one would silently drop that distro from the watch. And every
       # baseline a build job uploaded must be in the list: a channel that is

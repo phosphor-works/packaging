@@ -99,8 +99,8 @@ package builds from a webhook on PlasmaZones: its `.copr/Makefile` takes `plasma
 | Trigger | What runs |
 | --- | --- |
 | `repository_dispatch` of type `plasmazones-release`, with `client_payload.tag` | The release of that tag. PlasmaZones' `release-dispatch.yml` sends it when a `v*` tag is pushed. |
-| `workflow_dispatch` with `tag` (and `pkgrel` for a mutable release) | The release of that tag, by hand or from the rebuild watch when the owner publishes a rebuild. |
-| `workflow_dispatch` with `tag` and `build_only` | Every package build of that tag. Nothing is published. The rebuild watch starts it when KWin or Qt moved. |
+| `workflow_dispatch` with `tag` (and `pkgrel` for a mutable release) | The release of that tag, by hand or from the rebuild watch, which publishes a rebuild when KWin or Qt moved. |
+| `workflow_dispatch` with `tag` and `build_only` | Every package build of that tag. Nothing is published. |
 | `workflow_dispatch` with `warm_cache`, and the nightly schedule | Every package build from PlasmaZones' default branch, to keep the compiler caches fresh. Nothing is published. |
 | `pull_request` that changes the workflow or `plasmazones/` | Every package build, the Nix build and the release job up to "Create Release", from the PlasmaZones branch of the same name when there is one and from the default branch otherwise. Nothing is published. |
 
@@ -123,9 +123,12 @@ pins, which the watch checks.
 
 | Run of `rebuild-watch.yml` | What it does |
 | --- | --- |
-| Schedule (every 6 hours), or `workflow_dispatch` with no input | For a package with releases (PlasmaZones) whose trigger moved: starts its release workflow with `build_only` for the latest release tag, and opens an issue in this repository that names what moved and the command that publishes the rebuild. While that issue is open, later runs do neither again. For a package with no release (Lambent, Afterglow) whose trigger moved since the previous run: starts `app-packages.yml`. Nothing is published. |
+| Schedule (every 6 hours), or `workflow_dispatch` with no input | For a package with releases (PlasmaZones) whose trigger moved: cuts the revision tag `v<version>-r<N>` at the commit of the latest release (when the release is immutable) or raises `pkgrel`, and starts the release workflow for it, which publishes the rebuild. For a package with no release (Lambent, Afterglow) whose trigger moved since the previous run: starts `app-packages.yml`, which publishes nothing. |
 | `pull_request` that changes the watch, `graph.yml` or `tools/rebuild-plan.py`, or `workflow_dispatch` with `dry_run` | Runs the tests of the plan, probes, compares and prints the plan. Starts nothing. |
-| `workflow_dispatch` with `publish` set to a package | The owner's word to publish the rebuild of that package, when it needs one. Cuts the revision tag `v<version>-r<N>` at the commit of the latest release (when the release is immutable) or raises `pkgrel`, and starts the release workflow for it. This publishes. Only the owner starts it. |
+| `workflow_dispatch` with `publish` set to a package | The same rebuild for that one package, by hand, when a trigger of it moved. |
+
+A rebuild republishes the latest version as a new package revision, so it needs no word from the owner. A new
+version (a new `vX.Y.Z`) is released only when the owner tags it.
 
 ### Secrets
 
@@ -162,7 +165,7 @@ of the app. It runs on a pull request or a push that changes these recipes or th
 the apps move their pins on their default branch. It publishes nothing: each package is a workflow artifact.
 
 Do not run `plasmazones-release.yml` without `build_only` or `warm_cache` to test a change, and do not run
-`rebuild-watch.yml` with `publish`: both publish. A pull request that changes the release workflow or a recipe
+`rebuild-watch.yml` without `dry_run`: both publish. A pull request that changes the release workflow or a recipe
 builds every package and publishes nothing. Open it with the same branch name as a PlasmaZones branch to build that
 branch. A pull request that changes the rebuild watch runs it with nothing started. Use `dry_run` of the rebuild
 watch to see what it would do. Run the tests of the plan with `python3 -I tools/test_rebuild_plan.py` (they need

@@ -20,9 +20,10 @@ versions that each package was built against:
   default branch of its app, so the last probe stands for its last build.
 
 Only the triggers that a package names count. It prints the plan as JSON:
-{"packages": {PKG: {"action": "gate" | "build" | "none", "moved": [...],
-"notes": [...]}}, "unreadable": [...], "state": {...}}. "gate" is a package
-with releases whose rebuild waits for the owner. "build" is a package with no
+{"packages": {PKG: {"action": "rebuild" | "build" | "none", "moved": [...],
+"notes": [...]}}, "unreadable": [...], "state": {...}}. "rebuild" is a package
+with releases, whose latest version the watch publishes again as the next
+package revision. "build" is a package with no
 release, whose recipes the watch builds. "state" is the state for the next
 run: the versions read now, and the previous ones for a channel that could
 not be read.
@@ -130,7 +131,7 @@ def plan(graph, current, baselines, state):
                     moved.append({'channel': channel, 'trigger': trigger, 'built': built, 'current': now})
         action = 'none'
         if moved:
-            action = 'gate' if released else 'build'
+            action = 'rebuild' if released else 'build'
         result['packages'][name] = {'action': action, 'moved': moved, 'notes': notes}
     next_state = {c: dict(v) for c, v in (state or {}).items() if c in channels}
     next_state.update({c: dict(v) for c, v in current.items()})
