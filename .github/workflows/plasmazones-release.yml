@@ -7,7 +7,8 @@
 # from plasmazones/ of this repository, at the commit this run started from.
 # Each job that needs a recipe checks out both, and then puts the recipes at
 # packaging/ in the PlasmaZones tree ("Put the recipes in the source tree"), so
-# every path below is the same as in the source tree of the package.
+# every path below is the same as in the source tree of the package. A 3.5.x
+# tag carries recipes of its own there, and keeps them.
 #
 # The GitHub release is made on phosphor-works/PlasmaZones. The Actions token
 # of this repository cannot write there, so the release job uses the
@@ -26,6 +27,14 @@ on:
   # "Restore the compiler cache" in build-deb.
   schedule:
     - cron: "0 4 * * *"
+  # A check, not a release. A pull request that changes this workflow or a
+  # recipe builds every package and publishes nothing, the same as the nightly
+  # run. It builds the PlasmaZones branch of its own name when there is one (a
+  # change set), and PlasmaZones' default branch otherwise.
+  pull_request:
+    paths:
+      - .github/workflows/plasmazones-release.yml
+      - plasmazones/**
   workflow_dispatch:
     inputs:
       tag:
@@ -57,8 +66,10 @@ permissions:
 # A cache-warming run has no tag, so it gets a group of its own rather than
 # sharing one with a release.
 concurrency:
-  group: plasmazones-release-${{ (github.event_name == 'schedule' || github.event.inputs.warm_cache == 'true') && 'cache-warm' || github.event.inputs.tag || github.event.client_payload.tag || github.ref_name }}
-  cancel-in-progress: false
+  group: plasmazones-release-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || (github.event_name == 'schedule' || github.event.inputs.warm_cache == 'true') && 'cache-warm' || github.event.inputs.tag || github.event.client_payload.tag || github.ref_name }}
+  # Only a new push to the same pull request cancels a run. A release run is
+  # never cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # ═══════════════════════════════════════════════════════════════════════════
@@ -87,9 +98,10 @@ jobs:
         run: |
           set -euo pipefail
           # A cache-warming run (the nightly schedule, or a dispatch with
-          # warm_cache) builds every package and must never publish one. Every
-          # job that releases or uploads checks the version job's `warm`.
-          if [[ "$GITHUB_EVENT_NAME" == "schedule" || "${WARM_INPUT:-}" == "true" ]]; then
+          # warm_cache) and a pull request run build every package and must
+          # never publish one. Every job that releases or uploads checks the
+          # version job's `warm`.
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "pull_request" || "${WARM_INPUT:-}" == "true" ]]; then
               echo "build=true" >> "$GITHUB_OUTPUT"
               echo "warm=true" >> "$GITHUB_OUTPUT"
               exit 0
@@ -118,13 +130,32 @@ jobs:
       release_tag: ${{ steps.version.outputs.release_tag }}
       warm: ${{ needs.gate.outputs.warm }}
     steps:
-      # Checked out only for a cache-warming run, which has no tag to read a
+      # A pull request builds the PlasmaZones branch of its own name when
+      # there is one, so that a change set builds as one change. Every other
+      # run that builds without a tag builds the default branch.
+      - name: Pick the PlasmaZones branch
+        id: pz-ref
+        if: needs.gate.outputs.warm == 'true'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          ref=""
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" && -n "${HEAD_REF:-}" ]] &&
+              git ls-remote --exit-code --heads https://github.com/phosphor-works/PlasmaZones "refs/heads/$HEAD_REF" >/dev/null; then
+              ref="$HEAD_REF"
+          fi
+          echo "Building phosphor-works/PlasmaZones at ${ref:-its default branch}"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      # Checked out only for a run without a tag, which has no tag to read a
       # version from; see the first branch of "Extract version from tag".
       - name: Check out PlasmaZones
         if: needs.gate.outputs.warm == 'true'
         uses: actions/checkout@v7
         with:
           repository: phosphor-works/PlasmaZones
+          ref: ${{ steps.pz-ref.outputs.ref }}
           sparse-checkout: CHANGELOG.md
           sparse-checkout-cone-mode: false
 
@@ -140,8 +171,8 @@ jobs:
           WARM: ${{ needs.gate.outputs.warm }}
         run: |
           set -euo pipefail
-          # A cache-warming run builds the head of PlasmaZones' default
-          # branch, as the newest dated CHANGELOG.md version. Not CMakeLists.txt's: the
+          # A run without a tag builds the head of the PlasmaZones branch
+          # picked above, as the newest dated CHANGELOG.md version. Not CMakeLists.txt's: the
           # Debian and RPM steps assert that the changelog they generate from
           # CHANGELOG.md carries VERSION, and a version bump lands in
           # CMakeLists.txt before its changelog entry is dated.
@@ -361,19 +392,26 @@ jobs:
           path: .packaging
           sparse-checkout: plasmazones
 
-      # The recipes of this repository replace the copies that a tag from
-      # before the move carries at packaging/. Anything else there (the Nix
-      # files of such a tag) stays. The checkout goes away again, so that no
-      # step packs it into a source tarball.
+      # A tag from before the move carries its own recipes at packaging/.
+      # They describe the install layout of that tag, so they stay, and the
+      # recipes of this repository go only into a tree that has none. The
+      # recipes of this repository describe the layout of PlasmaZones' default
+      # branch, and a 3.5.x tag does not install to that layout.
+      # PLASMAZONES_RECIPES tells the later steps which recipes are in use.
+      # The checkout goes away again, so that no step packs it into a source
+      # tarball.
       - name: Put the recipes in the source tree
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p packaging
-          for entry in .packaging/plasmazones/*; do
-              rm -rf "packaging/${entry##*/}"
-          done
-          cp -a .packaging/plasmazones/. packaging/
+          if [[ -f packaging/rpm/plasmazones.spec ]]; then
+              echo "::notice::This tree carries its own recipes at packaging/. They are used, not the recipes of this repository."
+              echo "PLASMAZONES_RECIPES=tree" >> "$GITHUB_ENV"
+          else
+              mkdir -p packaging
+              cp -a .packaging/plasmazones/. packaging/
+              echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
+          fi
           rm -rf .packaging
 
       - name: Install build dependencies from packaging/debian/control
@@ -561,7 +599,7 @@ jobs:
           dpkg-query -W -f='${source:Upstream-Version}\n' kwin-dev \
             | tee baseline/debian-unstable
       - name: Upload KWin build baseline
-        if: matrix.suite == 'unstable' && needs.version.outputs.warm != 'true'
+        if: matrix.suite == 'unstable' && (needs.version.outputs.warm != 'true' || github.event_name == 'pull_request')
         uses: actions/upload-artifact@v7
         with:
           name: kwin-baseline-debian-unstable
@@ -576,7 +614,7 @@ jobs:
       # an artifact. Unstable is the one published because it matches the
       # Debian_Unstable OBS target and is the sharper signal of the two.
       - name: Upload artifact
-        if: matrix.suite == 'unstable' && needs.version.outputs.warm != 'true'
+        if: matrix.suite == 'unstable' && (needs.version.outputs.warm != 'true' || github.event_name == 'pull_request')
         uses: actions/upload-artifact@v7
         with:
           name: deb-debian-unstable
@@ -635,19 +673,26 @@ jobs:
           path: .packaging
           sparse-checkout: plasmazones
 
-      # The recipes of this repository replace the copies that a tag from
-      # before the move carries at packaging/. Anything else there (the Nix
-      # files of such a tag) stays. The checkout goes away again, so that no
-      # step packs it into a source tarball.
+      # A tag from before the move carries its own recipes at packaging/.
+      # They describe the install layout of that tag, so they stay, and the
+      # recipes of this repository go only into a tree that has none. The
+      # recipes of this repository describe the layout of PlasmaZones' default
+      # branch, and a 3.5.x tag does not install to that layout.
+      # PLASMAZONES_RECIPES tells the later steps which recipes are in use.
+      # The checkout goes away again, so that no step packs it into a source
+      # tarball.
       - name: Put the recipes in the source tree
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p packaging
-          for entry in .packaging/plasmazones/*; do
-              rm -rf "packaging/${entry##*/}"
-          done
-          cp -a .packaging/plasmazones/. packaging/
+          if [[ -f packaging/rpm/plasmazones.spec ]]; then
+              echo "::notice::This tree carries its own recipes at packaging/. They are used, not the recipes of this repository."
+              echo "PLASMAZONES_RECIPES=tree" >> "$GITHUB_ENV"
+          else
+              mkdir -p packaging
+              cp -a .packaging/plasmazones/. packaging/
+              echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
+          fi
           rm -rf .packaging
 
       - name: Install build dependencies
@@ -795,7 +840,7 @@ jobs:
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload artifact
-        if: needs.version.outputs.warm != 'true'
+        if: needs.version.outputs.warm != 'true' || github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: rpm-fedora-${{ matrix.fedora }}-${{ matrix.arch }}
@@ -810,7 +855,7 @@ jobs:
           mkdir -p baseline
           rpm -q --qf '%{VERSION}\n' kwin-devel | tee baseline/fedora-${{ matrix.fedora }}
       - name: Upload KWin build baseline
-        if: matrix.arch == 'x86_64' && needs.version.outputs.warm != 'true'
+        if: matrix.arch == 'x86_64' && (needs.version.outputs.warm != 'true' || github.event_name == 'pull_request')
         uses: actions/upload-artifact@v7
         with:
           name: kwin-baseline-fedora-${{ matrix.fedora }}
@@ -894,19 +939,26 @@ jobs:
           path: .packaging
           sparse-checkout: plasmazones
 
-      # The recipes of this repository replace the copies that a tag from
-      # before the move carries at packaging/. Anything else there (the Nix
-      # files of such a tag) stays. The checkout goes away again, so that no
-      # step packs it into a source tarball.
+      # A tag from before the move carries its own recipes at packaging/.
+      # They describe the install layout of that tag, so they stay, and the
+      # recipes of this repository go only into a tree that has none. The
+      # recipes of this repository describe the layout of PlasmaZones' default
+      # branch, and a 3.5.x tag does not install to that layout.
+      # PLASMAZONES_RECIPES tells the later steps which recipes are in use.
+      # The checkout goes away again, so that no step packs it into a source
+      # tarball.
       - name: Put the recipes in the source tree
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p packaging
-          for entry in .packaging/plasmazones/*; do
-              rm -rf "packaging/${entry##*/}"
-          done
-          cp -a .packaging/plasmazones/. packaging/
+          if [[ -f packaging/rpm/plasmazones.spec ]]; then
+              echo "::notice::This tree carries its own recipes at packaging/. They are used, not the recipes of this repository."
+              echo "PLASMAZONES_RECIPES=tree" >> "$GITHUB_ENV"
+          else
+              mkdir -p packaging
+              cp -a .packaging/plasmazones/. packaging/
+              echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
+          fi
           rm -rf .packaging
 
       - name: Install build dependencies
@@ -1054,7 +1106,7 @@ jobs:
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload artifact
-        if: needs.version.outputs.warm != 'true'
+        if: needs.version.outputs.warm != 'true' || github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: rpm-opensuse-tumbleweed
@@ -1068,7 +1120,7 @@ jobs:
           mkdir -p baseline
           rpm -q --qf '%{VERSION}\n' kwin6-devel | tee baseline/opensuse-tumbleweed
       - name: Upload KWin build baseline
-        if: needs.version.outputs.warm != 'true'
+        if: needs.version.outputs.warm != 'true' || github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: kwin-baseline-opensuse-tumbleweed
@@ -1110,19 +1162,26 @@ jobs:
           path: .packaging
           sparse-checkout: plasmazones
 
-      # The recipes of this repository replace the copies that a tag from
-      # before the move carries at packaging/. Anything else there (the Nix
-      # files of such a tag) stays. The checkout goes away again, so that no
-      # step packs it into a source tarball.
+      # A tag from before the move carries its own recipes at packaging/.
+      # They describe the install layout of that tag, so they stay, and the
+      # recipes of this repository go only into a tree that has none. The
+      # recipes of this repository describe the layout of PlasmaZones' default
+      # branch, and a 3.5.x tag does not install to that layout.
+      # PLASMAZONES_RECIPES tells the later steps which recipes are in use.
+      # The checkout goes away again, so that no step packs it into a source
+      # tarball.
       - name: Put the recipes in the source tree
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p packaging
-          for entry in .packaging/plasmazones/*; do
-              rm -rf "packaging/${entry##*/}"
-          done
-          cp -a .packaging/plasmazones/. packaging/
+          if [[ -f packaging/rpm/plasmazones.spec ]]; then
+              echo "::notice::This tree carries its own recipes at packaging/. They are used, not the recipes of this repository."
+              echo "PLASMAZONES_RECIPES=tree" >> "$GITHUB_ENV"
+          else
+              mkdir -p packaging
+              cp -a .packaging/plasmazones/. packaging/
+              echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
+          fi
           rm -rf .packaging
 
       - name: Install build dependencies
@@ -1197,7 +1256,9 @@ jobs:
           DESTDIR="${PWD}/AppDir" cmake --install build
 
       - name: Prepare tarball
+        shell: bash
         run: |
+          set -euo pipefail
           VERSION="${{ needs.version.outputs.version }}"
           DIRNAME="plasmazones-linux-x86_64"
 
@@ -1207,9 +1268,15 @@ jobs:
           # License files at the tarball root. A binary distribution must
           # carry its own licenses, and the AUR plasmazones-bin package —
           # which only ever has this tarball — installs them from here.
-          # They keep the names LICENSE and COPYING.LESSER there.
-          cp LICENSES/GPL-3.0-or-later.txt "$DIRNAME/LICENSE"
-          cp LICENSES/LGPL-2.1-or-later.txt "$DIRNAME/COPYING.LESSER"
+          # They keep the names LICENSE and COPYING.LESSER there. A tag with
+          # its own recipes (see "Put the recipes in the source tree") keeps
+          # them at the root of its tree under those names.
+          if [[ "$PLASMAZONES_RECIPES" == "tree" ]]; then
+              cp LICENSE COPYING.LESSER "$DIRNAME/"
+          else
+              cp LICENSES/GPL-3.0-or-later.txt "$DIRNAME/LICENSE"
+              cp LICENSES/LGPL-2.1-or-later.txt "$DIRNAME/COPYING.LESSER"
+          fi
 
           # Copy installer and uninstaller scripts to root of tarball
           cp packaging/local-install/install.sh "$DIRNAME/"
@@ -1233,16 +1300,22 @@ jobs:
           grep -qE '^QT_VERSION=[0-9]+\.[0-9]+\.[0-9]+$' "$DIRNAME/BUILD_ENV"
           grep -qE '^KWIN_VERSION=[0-9]+\.[0-9]+\.[0-9]+$' "$DIRNAME/BUILD_ENV"
 
-          # Copy uninstall.sh to the installed location so it's available after install
-          mkdir -p "$DIRNAME/usr/share/phosphor-works/plasmazones"
-          cp packaging/local-install/uninstall.sh "$DIRNAME/usr/share/phosphor-works/plasmazones/"
-          chmod +x "$DIRNAME/usr/share/phosphor-works/plasmazones/uninstall.sh"
+          # Copy uninstall.sh to the installed location so it's available
+          # after install. install.sh names that location, and a tag with its
+          # own recipes names the location of its own layout.
+          UNINSTALL_DIR="$DIRNAME/usr/share/phosphor-works/plasmazones"
+          if [[ "$PLASMAZONES_RECIPES" == "tree" ]]; then
+              UNINSTALL_DIR="$DIRNAME/usr/share/plasmazones"
+          fi
+          mkdir -p "$UNINSTALL_DIR"
+          cp packaging/local-install/uninstall.sh "$UNINSTALL_DIR/"
+          chmod +x "$UNINSTALL_DIR/uninstall.sh"
 
           # Create tarball
           tar czf plasmazones-${VERSION}-linux-x86_64.tar.gz "$DIRNAME"
 
       - name: Upload artifact
-        if: needs.version.outputs.warm != 'true'
+        if: needs.version.outputs.warm != 'true' || github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: generic-linux-tarball
@@ -1288,19 +1361,26 @@ jobs:
           path: .packaging
           sparse-checkout: plasmazones
 
-      # The recipes of this repository replace the copies that a tag from
-      # before the move carries at packaging/. Anything else there (the Nix
-      # files of such a tag) stays. The checkout goes away again, so that no
-      # step packs it into a source tarball.
+      # A tag from before the move carries its own recipes at packaging/.
+      # They describe the install layout of that tag, so they stay, and the
+      # recipes of this repository go only into a tree that has none. The
+      # recipes of this repository describe the layout of PlasmaZones' default
+      # branch, and a 3.5.x tag does not install to that layout.
+      # PLASMAZONES_RECIPES tells the later steps which recipes are in use.
+      # The checkout goes away again, so that no step packs it into a source
+      # tarball.
       - name: Put the recipes in the source tree
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p packaging
-          for entry in .packaging/plasmazones/*; do
-              rm -rf "packaging/${entry##*/}"
-          done
-          cp -a .packaging/plasmazones/. packaging/
+          if [[ -f packaging/rpm/plasmazones.spec ]]; then
+              echo "::notice::This tree carries its own recipes at packaging/. They are used, not the recipes of this repository."
+              echo "PLASMAZONES_RECIPES=tree" >> "$GITHUB_ENV"
+          else
+              mkdir -p packaging
+              cp -a .packaging/plasmazones/. packaging/
+              echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
+          fi
           rm -rf .packaging
 
       - name: Install build dependencies
@@ -1473,7 +1553,7 @@ jobs:
           mv packaging/arch/*.pkg.tar.zst dist/
 
       - name: Upload artifact
-        if: needs.version.outputs.warm != 'true'
+        if: needs.version.outputs.warm != 'true' || github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: arch-package
@@ -1491,7 +1571,7 @@ jobs:
           mkdir -p baseline
           pacman -Q kwin | awk '{print $2}' | sed -E 's/^[0-9]+://; s/-.*$//' | tee baseline/arch
       - name: Upload KWin build baseline
-        if: needs.version.outputs.warm != 'true'
+        if: needs.version.outputs.warm != 'true' || github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: kwin-baseline-arch
@@ -1505,8 +1585,9 @@ jobs:
     name: Verify Nix Build
     needs: version
     # Nix builds in its sandbox, where no compiler cache reaches, so a
-    # cache-warming run has nothing to do here.
-    if: needs.version.outputs.warm != 'true'
+    # cache-warming run has nothing to do here. A pull request run checks the
+    # build, and the build publishes nothing.
+    if: needs.version.outputs.warm != 'true' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
 
     steps:
@@ -1557,7 +1638,12 @@ jobs:
     # which this gate would read as not-succeeded anyway).
     # Only this job writes release assets to PlasmaZones, with
     # RELEASE_TAG_TOKEN. The Actions token stays read-only.
-    if: needs.version.outputs.warm != 'true'
+    #
+    # A pull request run also runs this job, to check every step before
+    # "Create Release": the artifacts, the KWin baseline manifest and the
+    # release notes. "Create Release" itself is skipped there, and so are
+    # publish-aur and publish-obs.
+    if: needs.version.outputs.warm != 'true' || github.event_name == 'pull_request'
 
     steps:
       - name: Check out PlasmaZones
@@ -1573,19 +1659,26 @@ jobs:
           path: .packaging
           sparse-checkout: plasmazones
 
-      # The recipes of this repository replace the copies that a tag from
-      # before the move carries at packaging/. Anything else there (the Nix
-      # files of such a tag) stays. The checkout goes away again, so that no
-      # step packs it into a source tarball.
+      # A tag from before the move carries its own recipes at packaging/.
+      # They describe the install layout of that tag, so they stay, and the
+      # recipes of this repository go only into a tree that has none. The
+      # recipes of this repository describe the layout of PlasmaZones' default
+      # branch, and a 3.5.x tag does not install to that layout.
+      # PLASMAZONES_RECIPES tells the later steps which recipes are in use.
+      # The checkout goes away again, so that no step packs it into a source
+      # tarball.
       - name: Put the recipes in the source tree
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p packaging
-          for entry in .packaging/plasmazones/*; do
-              rm -rf "packaging/${entry##*/}"
-          done
-          cp -a .packaging/plasmazones/. packaging/
+          if [[ -f packaging/rpm/plasmazones.spec ]]; then
+              echo "::notice::This tree carries its own recipes at packaging/. They are used, not the recipes of this repository."
+              echo "PLASMAZONES_RECIPES=tree" >> "$GITHUB_ENV"
+          else
+              mkdir -p packaging
+              cp -a .packaging/plasmazones/. packaging/
+              echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
+          fi
           rm -rf .packaging
 
       - name: Download all artifacts
@@ -1764,7 +1857,18 @@ jobs:
             echo '```'
           } > release_notes.md
 
+      - name: Show what the release would upload
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          echo "A pull request run publishes nothing. A release would upload these assets:"
+          find artifacts -type f \( -name '*.deb' -o -name '*.ddeb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' -o -name '*linux-x86_64.tar.gz' \) | sort
+          echo "artifacts/kwin-baseline.json"
+          echo "With these release notes:"
+          cat release_notes.md
+
       - name: Create Release
+        if: needs.version.outputs.warm != 'true'
         env:
           # A fine-grained token with Contents write on PlasmaZones. The
           # Actions token of this repository cannot write there.
@@ -1863,19 +1967,26 @@ jobs:
           path: .packaging
           sparse-checkout: plasmazones
 
-      # The recipes of this repository replace the copies that a tag from
-      # before the move carries at packaging/. Anything else there (the Nix
-      # files of such a tag) stays. The checkout goes away again, so that no
-      # step packs it into a source tarball.
+      # A tag from before the move carries its own recipes at packaging/.
+      # They describe the install layout of that tag, so they stay, and the
+      # recipes of this repository go only into a tree that has none. The
+      # recipes of this repository describe the layout of PlasmaZones' default
+      # branch, and a 3.5.x tag does not install to that layout.
+      # PLASMAZONES_RECIPES tells the later steps which recipes are in use.
+      # The checkout goes away again, so that no step packs it into a source
+      # tarball.
       - name: Put the recipes in the source tree
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p packaging
-          for entry in .packaging/plasmazones/*; do
-              rm -rf "packaging/${entry##*/}"
-          done
-          cp -a .packaging/plasmazones/. packaging/
+          if [[ -f packaging/rpm/plasmazones.spec ]]; then
+              echo "::notice::This tree carries its own recipes at packaging/. They are used, not the recipes of this repository."
+              echo "PLASMAZONES_RECIPES=tree" >> "$GITHUB_ENV"
+          else
+              mkdir -p packaging
+              cp -a .packaging/plasmazones/. packaging/
+              echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
+          fi
           rm -rf .packaging
 
       - name: Download generic tarball artifact
@@ -2180,19 +2291,26 @@ jobs:
           path: .packaging
           sparse-checkout: plasmazones
 
-      # The recipes of this repository replace the copies that a tag from
-      # before the move carries at packaging/. Anything else there (the Nix
-      # files of such a tag) stays. The checkout goes away again, so that no
-      # step packs it into a source tarball.
+      # A tag from before the move carries its own recipes at packaging/.
+      # They describe the install layout of that tag, so they stay, and the
+      # recipes of this repository go only into a tree that has none. The
+      # recipes of this repository describe the layout of PlasmaZones' default
+      # branch, and a 3.5.x tag does not install to that layout.
+      # PLASMAZONES_RECIPES tells the later steps which recipes are in use.
+      # The checkout goes away again, so that no step packs it into a source
+      # tarball.
       - name: Put the recipes in the source tree
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p packaging
-          for entry in .packaging/plasmazones/*; do
-              rm -rf "packaging/${entry##*/}"
-          done
-          cp -a .packaging/plasmazones/. packaging/
+          if [[ -f packaging/rpm/plasmazones.spec ]]; then
+              echo "::notice::This tree carries its own recipes at packaging/. They are used, not the recipes of this repository."
+              echo "PLASMAZONES_RECIPES=tree" >> "$GITHUB_ENV"
+          else
+              mkdir -p packaging
+              cp -a .packaging/plasmazones/. packaging/
+              echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
+          fi
           rm -rf .packaging
 
       - name: Install osc (OBS command-line client)

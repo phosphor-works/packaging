@@ -26,8 +26,14 @@ superbuild.
 
 ### State
 
-PlasmaZones releases from here: its recipes are in `plasmazones/`, and its release and KWin rebuild-watch workflows
-are in `.github/workflows/` (workspace#43). The other apps do not release from here yet.
+The recipes of PlasmaZones are in `plasmazones/`, and its release and KWin rebuild-watch workflows are in
+`.github/workflows/` (workspace#43). PlasmaZones' default branch holds no recipe and no release workflow, and its
+`release-dispatch.yml` sends each `v*` tag here. No release has been published from here yet: 3.5.5 and its
+revisions were published by the `release.yml` inside each 3.5.x tag. The other apps do not release from here yet.
+
+The recipes of this repository describe the install layout of PlasmaZones' default branch, the 3.6 line. A 3.5.x
+tag carries its own recipes at `packaging/`, which describe its older layout. The release workflow uses the
+recipes that a tag carries, and the recipes of this repository only for a tag that has none.
 
 ### The plan
 
@@ -77,9 +83,11 @@ package builds from a webhook on PlasmaZones: its `.copr/Makefile` takes `plasma
 | `repository_dispatch` of type `plasmazones-release`, with `client_payload.tag` | The release of that tag. PlasmaZones' `release-dispatch.yml` sends it when a `v*` tag is pushed. |
 | `workflow_dispatch` with `tag` (and `pkgrel` for a mutable release) | The release of that tag, by hand or from the rebuild watch. |
 | `workflow_dispatch` with `warm_cache`, and the nightly schedule | Every package build from PlasmaZones' default branch, to keep the compiler caches fresh. Nothing is published. |
+| `pull_request` that changes the workflow or `plasmazones/` | Every package build, the Nix build and the release job up to "Create Release", from the PlasmaZones branch of the same name when there is one and from the default branch otherwise. Nothing is published. |
 
 Each job checks out PlasmaZones at the tag and copies `plasmazones/` of this repository to `packaging/` in that tree,
-so the recipes run with the same paths as in the source tree of the package. A dispatch from a tag push for a
+so the recipes run with the same paths as in the source tree of the package. A tree that already has
+`packaging/rpm/plasmazones.spec` keeps its own recipes. A dispatch from a tag push for a
 revision tag (`v<version>-r<N>`) is a no-op: the rebuild watch cuts that tag and starts the run that ships it.
 
 ### Secrets
@@ -110,8 +118,10 @@ PLASMAZONES_PACKAGING_DIR=$PWD python3 ../PlasmaZones/tools/check-conventions.py
 when there is one and against `main` otherwise. PlasmaZones' CI runs them against this repository the same way.
 `workspace/tools/sync --check` also checks each archive that a recipe bundles against the pins of the app.
 
-Do not run `plasmazones-release.yml` or `plasmazones-rebuild-watch.yml` to test a change: both publish. Use
-`warm_cache` to build every package and publish nothing, and `dry_run` of the rebuild watch to see what it would do.
+Do not run `plasmazones-release.yml` or `plasmazones-rebuild-watch.yml` to test a change: both publish. A pull
+request that changes the release workflow or a recipe builds every package and publishes nothing. Open it with the
+same branch name as a PlasmaZones branch to build that branch. Use `dry_run` of the rebuild watch to see what it
+would do.
 
 ## Rules
 
