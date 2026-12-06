@@ -1,0 +1,71 @@
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The Debian recipe of Afterglow. Afterglow has no release yet:
+# .github/workflows/app-packages.yml of the packaging repository builds it on
+# Debian testing and publishes nothing.
+#
+# Requires Qt 6.10.
+Source: afterglow
+Section: x11
+Priority: optional
+Maintainer: Phosphor Works Team <fuddlesworth@users.noreply.github.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ cmake (>= 3.25),
+ ninja-build,
+ pkgconf,
+# phosphor-libs configures with KDE's CMake modules.
+ extra-cmake-modules,
+ qt6-base-dev (>= 6.10.0),
+ qt6-base-private-dev,
+ qt6-declarative-dev,
+ qt6-declarative-private-dev,
+ qt6-shadertools-dev,
+ qt6-svg-dev,
+ qt6-wayland-dev (>= 6.10.0),
+ qt6-wayland-private-dev (>= 6.10.0),
+ libkf6windowsystem-dev,
+ libwayland-dev,
+ libxkbcommon-dev,
+ libvulkan-dev,
+ libfreetype-dev,
+ libharfbuzz-dev,
+ libfribidi-dev,
+ libfontconfig-dev,
+ libpcre2-dev,
+ libsystemd-dev,
+# phosphor-packages unpacks the archives of packages with it.
+ libarchive-dev (>= 3.6),
+# The SIMD code of libjpeg-turbo.
+ nasm [amd64],
+# tic compiles the terminfo entry.
+ ncurses-bin,
+Standards-Version: 4.7.0
+Homepage: https://github.com/phosphor-works/Afterglow
+Vcs-Git: https://github.com/phosphor-works/Afterglow.git
+Vcs-Browser: https://github.com/phosphor-works/Afterglow
+Rules-Requires-Root: no
+
+Package: afterglow
+Architecture: any
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+ qml6-module-qtquick,
+ qml6-module-qtquick-controls,
+ qml6-module-qtquick-layouts,
+ qml6-module-qtquick-window,
+ qt6-wayland (>= 6.10.0),
+# afterglow pkg add, update and sync run git for a Git source.
+ git,
+Recommends:
+ bash-completion,
+Description: terminal for Wayland with shader effects and Luau scripts
+ Afterglow is a terminal for Linux and Wayland. It uses Qt and Vulkan to
+ render text and visual effects. It has tabs, split panes, sessions that keep
+ running without a window (afterglow mux), shell integration for Bash, Zsh and
+ Fish, inline images, shader effects and Luau scripts and packages.
+ .
+ aglow is a static client for file transfer, drag and drop, images and the
+ clipboard, also on remote hosts.

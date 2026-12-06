@@ -12,8 +12,12 @@ SPDX-License-Identifier = "CC0-1.0"
 
 # Debian source package files. Their formats have no place for a header:
 # check-conventions.py of PlasmaZones parses debian/copyright as DEP-5, and
-# the release workflow writes debian/changelog.
+# the workflows write debian/changelog.
 [[annotations]]
-path = ["plasmazones/debian/changelog", "plasmazones/debian/copyright", "plasmazones/debian/source/format"]
+path = [
+    "plasmazones/debian/changelog", "plasmazones/debian/copyright", "plasmazones/debian/source/format",
+    "lambent/debian/changelog", "lambent/debian/copyright", "lambent/debian/source/format",
+    "afterglow/debian/changelog", "afterglow/debian/copyright", "afterglow/debian/source/format",
+]
 SPDX-FileCopyrightText = "2026 Phosphor Works Team"
 SPDX-License-Identifier = "GPL-3.0-or-later"
