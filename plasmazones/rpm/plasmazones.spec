@@ -71,22 +71,22 @@ Source3:        https://github.com/phosphor-works/branding/releases/download/v0.
 # cmake/PlasmaZonesDependencies.cmake. Its libraries are built from it and
 # installed with the package. Luau and jsoncons above are the archives that
 # commit pins in its own cmake/PhosphorDependencies.cmake.
-# phosphor-libs-44f4cf7696dc2150b0c4e789a12f3681e9873eb3.tar.gz sha256 9dc6cfb81eb35e476085f1b54c91ba81deb3dd3e36a66ac02c7aed27a2462c8e
-Source4:        https://github.com/phosphor-works/phosphor-libs/archive/44f4cf7696dc2150b0c4e789a12f3681e9873eb3.tar.gz#/phosphor-libs-44f4cf7696dc2150b0c4e789a12f3681e9873eb3.tar.gz
+# phosphor-libs-e270bf2336f42e1610e769e14205788ec15722bd.tar.gz sha256 e3500febc3f5f695022d379bedf033450a9fe4724131aeba891ae9208fcd5cba
+Source4:        https://github.com/phosphor-works/phosphor-libs/archive/e270bf2336f42e1610e769e14205788ec15722bd.tar.gz#/phosphor-libs-e270bf2336f42e1610e769e14205788ec15722bd.tar.gz
 # The surface decoration packs commit, pinned in the same file. Shader source
 # and metadata the build installs as data, so no bundled() provide.
-# phosphor-shader-packs-180f9506b8725e612959b166b75fef8a372237a7.tar.gz sha256 df6c5cea684ee289a5e690df1a5ea07ad80cfc7b5aad1b6ed7d0f5a29757da2f
-Source5:        https://github.com/phosphor-works/phosphor-shader-packs/archive/180f9506b8725e612959b166b75fef8a372237a7.tar.gz#/phosphor-shader-packs-180f9506b8725e612959b166b75fef8a372237a7.tar.gz
+# phosphor-shader-packs-af9638df9dfcd0baf01a780b66fa25a85e90a5f4.tar.gz sha256 6ad7adfc7aa8e93a4339c50f8259590cd9a3aac5d0ec91d146a269116f005cdc
+Source5:        https://github.com/phosphor-works/phosphor-shader-packs/archive/af9638df9dfcd0baf01a780b66fa25a85e90a5f4.tar.gz#/phosphor-shader-packs-af9638df9dfcd0baf01a780b66fa25a85e90a5f4.tar.gz
 # The phosphor-components commit, pinned in the same file: the QML components
 # the overlays, settings app and editor draw with, built from it into the
 # executables, and its catalogs.
-# phosphor-components-f49962124f14a22b08c1f3715143bf16eba201ea.tar.gz sha256 87e5ff1bf6f3d529fb813aaca46fba113242c1d20fbabf55dd496c0ce239e04e
-Source6:        https://github.com/phosphor-works/phosphor-components/archive/f49962124f14a22b08c1f3715143bf16eba201ea.tar.gz#/phosphor-components-f49962124f14a22b08c1f3715143bf16eba201ea.tar.gz
+# phosphor-components-41a85deb0b6ad3da74fe87040704e1f7b5c3b5f4.tar.gz sha256 f1cf2dba65bedc1b6fdf4c7da0eb9eaceccfe10a86587935b7f604262bcf6834
+Source6:        https://github.com/phosphor-works/phosphor-components/archive/41a85deb0b6ad3da74fe87040704e1f7b5c3b5f4.tar.gz#/phosphor-components-41a85deb0b6ad3da74fe87040704e1f7b5c3b5f4.tar.gz
 # The phosphor-engine-libs commit, pinned in the same file: the placement
 # engines, their models and the engine runtime, built from it on the
 # phosphor-libs tree above and installed with the package.
-# phosphor-engine-libs-193df7411706abf3b5b6697750bfa4804822e046.tar.gz sha256 cfdaa27088708694d48d0635b72dac546a29a4f55e1e8b1a21fa85c942139dca
-Source7:        https://github.com/phosphor-works/phosphor-engine-libs/archive/193df7411706abf3b5b6697750bfa4804822e046.tar.gz#/phosphor-engine-libs-193df7411706abf3b5b6697750bfa4804822e046.tar.gz
+# phosphor-engine-libs-bedb434f35a0fd57b4ab9b49cb62b7eb50449195.tar.gz sha256 3f0ee218fbfb0552357f58f4f7f4ed8d88dc2fac5fa0cda951b30712c71d094f
+Source7:        https://github.com/phosphor-works/phosphor-engine-libs/archive/bedb434f35a0fd57b4ab9b49cb62b7eb50449195.tar.gz#/phosphor-engine-libs-bedb434f35a0fd57b4ab9b49cb62b7eb50449195.tar.gz
 Provides:       bundled(luau) = 0.745
 Provides:       bundled(jsoncons) = 1.10.0
 
