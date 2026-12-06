@@ -26,17 +26,21 @@ superbuild.
 
 ### State
 
-The recipes of PlasmaZones are in `plasmazones/`, and its release workflow is in `.github/workflows/`
-(workspace#43). The rebuild watch reads `graph.yml` (workspace#44). PlasmaZones' default branch holds no recipe and no release workflow, and its
-`release-dispatch.yml` sends each `v*` tag here. No release has been published from here yet: 3.5.5 and its
-revisions were published by the `release.yml` inside each 3.5.x tag.
+The recipes of PlasmaZones are in `plasmazones/`, and its release workflow is in `.github/workflows/` (workspace#43).
+The rebuild watch reads `graph.yml` (workspace#44). PlasmaZones' default branch holds no recipe and no release workflow,
+and its `release-dispatch.yml` sends each `v*` tag here. The first release published from here is v3.5.5-r5. 3.5.5 and
+its revisions up to r4 were published by the `release.yml` inside each tag.
 
 Lambent and Afterglow have no release yet. Their recipes are in `lambent/` and `afterglow/`, and `app-packages.yml`
 builds them and publishes nothing (workspace#64).
 
-The recipes of this repository describe the install layout of PlasmaZones' default branch, the 3.6 line. A 3.5.x
-tag carries its own recipes at `packaging/`, which describe its older layout. The release workflow uses the
-recipes that a tag carries, and the recipes of this repository only for a tag that has none.
+The recipes of this repository describe the install layout of PlasmaZones' default branch, the 3.6 line. A 3.5.x tag
+carries its own recipes at `packaging/`, which describe its older layout. The release workflow uses the recipes that a
+tag carries, and the recipes of this repository only for a tag that has none. The recipes of a 3.5.x tag name
+`github.com/fuddlesworth/PlasmaZones`, which no longer redirects, so the release workflow points them at
+`phosphor-works/PlasmaZones` first (`plasmazones/retarget-tree-recipes.sh`). A revision tag at a 3.5.x commit also
+starts the `release.yml` inside that commit. Its gate makes a revision tag push a no-op, so the release workflow of this
+repository is the only one that publishes it.
 
 ### The plan
 
@@ -74,6 +78,7 @@ plasmazones/                          — the recipes of PlasmaZones
   obs/                                — the OBS source service and generate-dsc.sh
   local-install/                      — install.sh and uninstall.sh of the release tarball, and web-install.sh
   generate-changelog.sh               — the Debian and RPM changelogs and the release notes, from CHANGELOG.md
+  retarget-tree-recipes.sh            — points the recipes of a 3.5.x tag at phosphor-works/PlasmaZones
 lambent/, afterglow/                  — the build-only recipes of Lambent and Afterglow
   arch/PKGBUILD                       — the Arch recipe
   debian/                             — the Debian recipe

@@ -69,3 +69,32 @@ jobs:
         env:
           PLASMAZONES_PACKAGING_DIR: ${{ github.workspace }}/packaging
         run: python3 PlasmaZones/tools/check-conventions.py --rules dep5,dep-pins,recipe-prose
+
+  # The release workflow builds a 3.5.x tag with the recipes that the tag
+  # carries, after retarget-tree-recipes.sh points their URLs at
+  # phosphor-works/PlasmaZones. Run it on the recipes of the latest 3.5.x tag:
+  # it fails when an old URL is left.
+  retarget:
+    name: Retarget the recipes of a 3.5.x tag
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the script
+        uses: actions/checkout@v7
+        with:
+          path: packaging
+          sparse-checkout: plasmazones
+
+      - name: Check out the recipes of v3.5.5
+        uses: actions/checkout@v7
+        with:
+          repository: phosphor-works/PlasmaZones
+          ref: v3.5.5
+          path: PlasmaZones
+          sparse-checkout: packaging
+
+      - name: Retarget them
+        run: |
+          set -euo pipefail
+          bash packaging/plasmazones/retarget-tree-recipes.sh PlasmaZones/packaging
+          grep -q "url='https://github.com/phosphor-works/PlasmaZones'" PlasmaZones/packaging/arch/PKGBUILD.bin
+          grep -q '^URL: *https://github.com/phosphor-works/PlasmaZones$' PlasmaZones/packaging/rpm/plasmazones.spec
