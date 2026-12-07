@@ -19,7 +19,6 @@ Build-Depends:
  qt6-base-dev (>= 6.10.0),
  qt6-base-private-dev,
  qt6-declarative-dev,
- qt6-declarative-private-dev,
  qt6-shadertools-dev,
  qt6-svg-dev,
  qt6-wayland-dev (>= 6.10.0),

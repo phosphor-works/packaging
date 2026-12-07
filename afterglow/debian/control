@@ -20,6 +20,8 @@ Build-Depends:
  qt6-base-dev (>= 6.10.0),
  qt6-base-private-dev,
  qt6-declarative-dev,
+# Afterglow links Qt6::QuickPrivate for its accessibility bridge of the native
+# window chrome. Debian ships the private Qt Quick headers in this package.
  qt6-declarative-private-dev,
  qt6-shadertools-dev,
  qt6-svg-dev,
