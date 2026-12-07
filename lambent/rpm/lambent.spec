@@ -34,12 +34,12 @@ Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 # the network. rpm has no hash field, so the hash is in the comment above each
 # Source line. tools/sync --check of the workspace repository reports a URL or
 # a hash here that no pin names. Move them together with the pins.
-# phosphor-libs-9bca6c5bdfd034d26f35fb3e9eef5a764c47fd81.tar.gz sha256 b6e67a683e34a52aefb0f89b9048d19d50e8efae998c75e2dc7bcc35bf872f57
-Source1:        https://github.com/phosphor-works/phosphor-libs/archive/9bca6c5bdfd034d26f35fb3e9eef5a764c47fd81.tar.gz#/phosphor-libs-9bca6c5bdfd034d26f35fb3e9eef5a764c47fd81.tar.gz
-# phosphor-shell-libs-e81015bdb288ca845a5c6a1eacb26296f2368181.tar.gz sha256 9dfd5b46270495dbd30d5016baa8000c2245b09b8c765acb9ea33c6eeae316fa
-Source2:        https://github.com/phosphor-works/phosphor-shell-libs/archive/e81015bdb288ca845a5c6a1eacb26296f2368181.tar.gz#/phosphor-shell-libs-e81015bdb288ca845a5c6a1eacb26296f2368181.tar.gz
-# phosphor-engine-libs-a1b9686c2038b80a7e6d449a5980b69a4ca82354.tar.gz sha256 c01d5481739ed2b6937dd3627e79274334f85eec60d07957deca7d5ee1a20ac8
-Source3:        https://github.com/phosphor-works/phosphor-engine-libs/archive/a1b9686c2038b80a7e6d449a5980b69a4ca82354.tar.gz#/phosphor-engine-libs-a1b9686c2038b80a7e6d449a5980b69a4ca82354.tar.gz
+# phosphor-libs-71dcca484a2dcd7cc8f3c5c8b28df25369382c57.tar.gz sha256 be59af8f02b7f35629029af8fd8f1ef4ead0adea9de8ac127d542904bfc4182f
+Source1:        https://github.com/phosphor-works/phosphor-libs/archive/71dcca484a2dcd7cc8f3c5c8b28df25369382c57.tar.gz#/phosphor-libs-71dcca484a2dcd7cc8f3c5c8b28df25369382c57.tar.gz
+# phosphor-shell-libs-00db393baa2ff6199508ca970aae995b8eb75ee3.tar.gz sha256 fbcbc04314c296e8069b046640e9b7e1367a9a880837b163b43f95d0ef11c788
+Source2:        https://github.com/phosphor-works/phosphor-shell-libs/archive/00db393baa2ff6199508ca970aae995b8eb75ee3.tar.gz#/phosphor-shell-libs-00db393baa2ff6199508ca970aae995b8eb75ee3.tar.gz
+# phosphor-engine-libs-5a2c2292bd08a9831a360dd6990e0b082042411a.tar.gz sha256 ff4534e79abcc0efbf13177a122ba9bf6d13ddeda19e5535c22125c2a0878d45
+Source3:        https://github.com/phosphor-works/phosphor-engine-libs/archive/5a2c2292bd08a9831a360dd6990e0b082042411a.tar.gz#/phosphor-engine-libs-5a2c2292bd08a9831a360dd6990e0b082042411a.tar.gz
 # phosphor-shader-packs-cd6bab31f2c82ea284984ceb216c696ca9f76107.tar.gz sha256 bd8d6feafe05118f369c243cdbc94082f7d74570d9d198ed07af6e9a1d1dddea
 Source4:        https://github.com/phosphor-works/phosphor-shader-packs/archive/cd6bab31f2c82ea284984ceb216c696ca9f76107.tar.gz#/phosphor-shader-packs-cd6bab31f2c82ea284984ceb216c696ca9f76107.tar.gz
 # phosphor-branding-0.3.1.tar.gz sha256 d6ec9261d4391148f5c21dfb02be410214d42ea675f1558a826042d63f495094
