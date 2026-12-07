@@ -238,6 +238,17 @@ Requires:       qt6-qtwayland >= 6.10.0
 Requires:       kwin >= 6.7.0
 %endif
 Requires:       hicolor-icon-theme
+# plasmazonesd draws its overlays through Vulkan only. Qt loads the Vulkan
+# loader at run time, so no soname autoreq names it. The driver is a
+# recommendation: the package cannot know which GPU the machine has.
+%if 0%{?suse_version}
+Requires:       libvulkan1
+Recommends:     libvulkan_radeon
+Recommends:     libvulkan_intel
+%else
+Requires:       vulkan-loader
+Recommends:     mesa-vulkan-drivers
+%endif
 # Soft dependency, unconditional (Fedora and openSUSE both name it hwdata):
 # readable GPU names in the rendering device picker
 # (/usr/share/hwdata/pci.ids); the picker degrades to vendor labels without it.

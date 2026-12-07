@@ -45,8 +45,11 @@ depends=(
     'kcolorscheme'
     'qt6-wayland'
     'kwin>=6.7.0'
+    # plasmazonesd draws its overlays through Vulkan only.
+    'vulkan-icd-loader'
 )
 optdepends=(
+    'vulkan-driver: the Vulkan driver for the GPU, which plasmazonesd needs to draw'
     'plasma-activities: activity-based layouts'
     'hwdata: readable GPU names in the rendering device picker'
 )
