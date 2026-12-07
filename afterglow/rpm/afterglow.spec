@@ -36,8 +36,8 @@ Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 # the network. rpm has no hash field, so the hash is in the comment above each
 # Source line. tools/sync --check of the workspace repository reports a URL or
 # a hash here that no pin names. Move them together with the pins.
-# phosphor-libs-71dcca484a2dcd7cc8f3c5c8b28df25369382c57.tar.gz sha256 be59af8f02b7f35629029af8fd8f1ef4ead0adea9de8ac127d542904bfc4182f
-Source1:        https://github.com/phosphor-works/phosphor-libs/archive/71dcca484a2dcd7cc8f3c5c8b28df25369382c57.tar.gz#/phosphor-libs-71dcca484a2dcd7cc8f3c5c8b28df25369382c57.tar.gz
+# phosphor-libs-f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz sha256 1c36ad5707050cf07460d1601bf4ae5d7771cb3d5b72f8e46f2f7b0c1a9d994e
+Source1:        https://github.com/phosphor-works/phosphor-libs/archive/f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz#/phosphor-libs-f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz
 # zlib-ng-2.3.3.tar.gz sha256 f9c65aa9c852eb8255b636fd9f07ce1c406f061ec19a2e7d508b318ca0c907d1
 Source2:        https://github.com/zlib-ng/zlib-ng/archive/refs/tags/2.3.3.tar.gz#/zlib-ng-2.3.3.tar.gz
 # xxHash-0.8.4.tar.gz sha256 5738270935e7c3d38a79b3adf7c9692566ce7895a25f67de43ad52ab504acd32
