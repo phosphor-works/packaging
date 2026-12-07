@@ -62,7 +62,7 @@ optdepends=(
 # pins.
 source=(
     "$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
-    "phosphor-libs-9b9e9c34bed0cbc984fa26aeaf4c308477a6f1bb.tar.gz::https://github.com/phosphor-works/phosphor-libs/archive/9b9e9c34bed0cbc984fa26aeaf4c308477a6f1bb.tar.gz"
+    "phosphor-libs-71dcca484a2dcd7cc8f3c5c8b28df25369382c57.tar.gz::https://github.com/phosphor-works/phosphor-libs/archive/71dcca484a2dcd7cc8f3c5c8b28df25369382c57.tar.gz"
     "zlib-ng-2.3.3.tar.gz::https://github.com/zlib-ng/zlib-ng/archive/refs/tags/2.3.3.tar.gz"
     "xxHash-0.8.4.tar.gz::https://github.com/Cyan4973/xxHash/archive/refs/tags/v0.8.4.tar.gz"
     "libpng-1.6.59.tar.xz::https://downloads.sourceforge.net/project/libpng/libpng16/1.6.59/libpng-1.6.59.tar.xz"
@@ -74,7 +74,7 @@ source=(
     "jsoncons-1.10.0.tar.gz::https://github.com/danielaparker/jsoncons/archive/refs/tags/v1.10.0.tar.gz"
 )
 noextract=(
-    'phosphor-libs-9b9e9c34bed0cbc984fa26aeaf4c308477a6f1bb.tar.gz'
+    'phosphor-libs-71dcca484a2dcd7cc8f3c5c8b28df25369382c57.tar.gz'
     'zlib-ng-2.3.3.tar.gz'
     'xxHash-0.8.4.tar.gz'
     'libpng-1.6.59.tar.xz'
@@ -89,7 +89,7 @@ noextract=(
 # release.
 sha256sums=(
     'SKIP'
-    '90a1555f01b1cee9caaec6e0f1e68e4f8d5d4338963f3fb04e692800e3a9fc0c' # phosphor-libs-9b9e9c34bed0cbc984fa26aeaf4c308477a6f1bb.tar.gz
+    'be59af8f02b7f35629029af8fd8f1ef4ead0adea9de8ac127d542904bfc4182f' # phosphor-libs-71dcca484a2dcd7cc8f3c5c8b28df25369382c57.tar.gz
     'f9c65aa9c852eb8255b636fd9f07ce1c406f061ec19a2e7d508b318ca0c907d1' # zlib-ng-2.3.3.tar.gz
     '5738270935e7c3d38a79b3adf7c9692566ce7895a25f67de43ad52ab504acd32' # xxHash-0.8.4.tar.gz
     'd80dd2a38a37f803cb9b6ac7b14bd6e74ddc3b654780a8380bdf93523fdb4389' # libpng-1.6.59.tar.xz
