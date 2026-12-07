@@ -998,6 +998,7 @@ jobs:
         # Inlined because each step gets its own shell — no sourcing
         # across steps. The build-dep list is larger so it's also more
         # exposed to transient mirror flakes; the retry is load-bearing.
+        shell: bash
         run: |
           set -euo pipefail
           install_with_retry() {
@@ -1009,9 +1010,17 @@ jobs:
                   zypper -n install --allow-downgrade "$@"
               fi
           }
+          # A 3.5.x tree links Qt6::QuickPrivate, and its own spec asks for
+          # the private Qt Quick headers. The default branch uses no private
+          # Qt Quick API, so its build gets no such package and cannot start
+          # to need one unnoticed.
+          tree_only=()
+          if [[ "$PLASMAZONES_RECIPES" == tree ]]; then
+              tree_only+=(qt6-quick-private-devel)
+          fi
           install_with_retry \
             cmake ninja extra-cmake-modules gcc-c++ \
-            qt6-core-private-devel qt6-gui-private-devel qt6-quick-private-devel \
+            qt6-core-private-devel qt6-gui-private-devel "${tree_only[@]}" \
             'cmake(Qt6Core)' 'cmake(Qt6DBus)' 'cmake(Qt6Gui)' \
             'cmake(Qt6Qml)' 'cmake(Qt6Quick)' 'cmake(Qt6QuickControls2)' \
             'cmake(Qt6Widgets)' 'cmake(Qt6Concurrent)' \

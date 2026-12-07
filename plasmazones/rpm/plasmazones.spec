@@ -126,10 +126,6 @@ BuildRequires:  cmake(Qt6ShaderToolsPrivate)
 BuildRequires:  qt6-svg-devel
 BuildRequires:  qt6-core-private-devel
 BuildRequires:  qt6-gui-private-devel
-# Qt6QuickPrivate (found by the root CMakeLists.txt). openSUSE ships the private Quick
-# CMake config in this explicit package; it does not auto-provide a
-# cmake(Qt6QuickPrivate) capability, unlike Qt6ShaderToolsPrivate.
-BuildRequires:  qt6-quick-private-devel
 BuildRequires:  vulkan-devel
 %else
 BuildRequires:  qt6-qtbase-devel >= 6.10.0
